@@ -1,0 +1,86 @@
+name: tealeaves
+
+# One required check guards main: `all green` needs every job below, so the matrix can grow without
+# touching branch protection. The core is tested WITHOUT torch on every supported Python (it must
+# stay light); the equivalence job alone installs CPU torch to replay the frozen Phase 0 numbers.
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+concurrency:
+  group: tealeaves-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}  # every main commit keeps its result
+
+jobs:
+  lint:
+    name: tealeaves · lint
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: astral-sh/setup-uv@v10.4.1
+        with:
+          python-version: "3.14"
+      # the lockfile must match pyproject.toml, or a clone resolves different versions
+      - run: uv lock --check
+      - run: uv sync --no-dev
+      - run: uv run --no-sync --with ruff ruff check src tests
+      - run: uv run --no-sync --with pyright --with pytest pyright src tests
+
+  test:
+    name: tealeaves · test ${{ matrix.python }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ["3.11", "3.12", "3.13", "3.14"]
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: astral-sh/setup-uv@v10.4.1
+        with:
+          python-version: ${{ matrix.python }}
+      # core only: no torch, so the equivalence file skips itself and the import-boundary test means something
+      - run: uv sync --no-dev
+      - run: uv run --no-sync --with pytest pytest -q
+
+  equivalence:
+    name: tealeaves · equivalence
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: astral-sh/setup-uv@v10.4.1
+        with:
+          python-version: "3.14"
+      - run: uv sync --no-dev
+      # CPU wheel from PyTorch's own index: the locked PyPI wheel pulls GBs of CUDA a runner cannot use
+      - run: uv pip install torch --index-url https://download.pytorch.org/whl/cpu
+      # versions read from uv.lock, so this job tests what a clone of the repo resolves
+      - run: uv pip install pytest $(uv export --frozen --no-dev --extra models --no-hashes --no-emit-project | grep -E '^(transformers|datasets)==')
+      - run: uv run --no-sync pytest -q tests/test_equivalence_phase0.py
+
+  package:
+    name: tealeaves · package
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: astral-sh/setup-uv@v10.4.1
+        with:
+          python-version: "3.14"
+      - run: uv build
+      # type checkers ignore a wheel without py.typed; the judge() smoke below proves phase0g.json shipped
+      - run: unzip -l dist/*.whl | grep -q tealeaves/py.typed
+      - run: |
+          uv run --isolated --no-project --with dist/*.whl python -c "
+          import sys, numpy as np, tealeaves as tl
+          c = np.random.default_rng(0).random((3, 200)) < 0.8
+          v = tl.judge(tl.ProbeScores.from_arrays(np.full((20, 3), 0.5) + np.arange(20)[:, None] / 1000, c))
+          assert v[0].verdict is tl.Verdict.REFERENCE and 'torch' not in sys.modules
+          print([str(x.verdict) for x in v])"
+
+  all-green:
+    name: tealeaves · all green
+    needs: [lint, test, equivalence, package]
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - run: test "${{ join(needs.*.result, ' ') }}" = "success success success success"

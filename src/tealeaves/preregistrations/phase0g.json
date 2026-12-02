@@ -1,0 +1,9 @@
+{
+  "name": "phase0g",
+  "alpha": 0.05,
+  "margin": 0.02,
+  "reference_layer": 0,
+  "n_boot": 10000,
+  "seed": 0,
+  "null_test": "max_t"
+}
