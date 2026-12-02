@@ -32,15 +32,22 @@ class Verdict(StrEnum):
 
 
 class Preregistration(FrozenModel):
-    """The frozen rules of one study; no defaults, so every threshold comes from a file (P5, P6)."""
+    """The frozen rules of one study; no defaults, so every threshold comes from a file, never from code."""
 
     name: str
     alpha: float = Field(gt=0, lt=1)
     margin: float = Field(ge=0)
     reference_layer: int = Field(ge=0)
     n_boot: int = Field(gt=0)
-    seed: int
+    seed: int = Field(ge=0)
     null_test: NullTestKind
+
+    @model_validator(mode="after")
+    def _test_b_can_pass(self) -> Preregistration:
+        if 1 / (self.n_boot + 1) >= self.alpha:
+            raise ValueError(f"n_boot {self.n_boot}: bootstrap floor 1/(n_boot+1) is not below alpha {self.alpha}, "
+                             "so test B could never pass")
+        return self
 
     @classmethod
     def load(cls, name: str) -> Preregistration:
@@ -65,11 +72,13 @@ class ProbeScores(FrozenModel):
     @classmethod
     def from_arrays(cls, null: np.ndarray, correct: np.ndarray,
                     conditional_correct: np.ndarray | None = None) -> ProbeScores:
-        """For numpy callers: null (B, L) accuracies, correct and conditional_correct (L, n_texts) booleans."""
-        return cls(null=tuple(tuple(map(float, row)) for row in null),
-                   correct=tuple(tuple(map(bool, row)) for row in correct),
-                   conditional_correct=None if conditional_correct is None
-                   else tuple(tuple(map(bool, row)) for row in conditional_correct))
+        """For numpy callers: null (B, L) accuracies, correct and conditional_correct (L, n_texts) booleans.
+        Values pass through as lists, so pydantic refuses a probability where a boolean belongs."""
+        arrays = {"null": null, "correct": correct, "conditional_correct": conditional_correct}
+        for name, array in arrays.items():
+            if array is not None and np.ndim(array) != 2:
+                raise ValueError(f"{name} must be 2-D, got shape {np.shape(array)}")
+        return cls.model_validate({name: None if a is None else np.asarray(a).tolist() for name, a in arrays.items()})
 
     @model_validator(mode="after")
     def _same_shapes(self) -> ProbeScores:

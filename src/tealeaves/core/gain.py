@@ -33,7 +33,7 @@ class GainEstimate(FrozenModel):
         boot = np.concatenate(draws, axis=1)
         others = [l for l in range(len(diff)) if l != reference_layer]
         p_above, p_below = np.ones(len(diff)), np.ones(len(diff))
-        p_above[others] = BenjaminiHochberg.adjust(((1 + (boot <= margin).sum(1)) / (n_boot + 1))[others])
-        p_below[others] = BenjaminiHochberg.adjust(((1 + (boot >= margin).sum(1)) / (n_boot + 1))[others])
+        p_above[others] = BenjaminiHochberg.adjust(((1 + (boot <= margin + BenjaminiHochberg.flat).sum(1)) / (n_boot + 1))[others])
+        p_below[others] = BenjaminiHochberg.adjust(((1 + (boot >= margin - BenjaminiHochberg.flat).sum(1)) / (n_boot + 1))[others])
         return cls(gain=tuple(diff.mean(1)), ci_low=tuple(np.percentile(boot, 2.5, axis=1)),
                    ci_high=tuple(np.percentile(boot, 97.5, axis=1)), p_above=tuple(p_above), p_below=tuple(p_below))

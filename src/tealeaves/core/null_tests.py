@@ -12,7 +12,7 @@ from tealeaves.core.plugin import Plugin
 
 
 class NullTest(Plugin, ABC):
-    flat: ClassVar[float] = 1e-9  # below this spread the nulls all score the same
+    flat: ClassVar[float] = 1e-9  # float rounding: a spread below it is no spread, a gap below it is a tie
 
     @abstractmethod
     def p_values(self, trained: np.ndarray, null: np.ndarray) -> np.ndarray:
@@ -47,8 +47,8 @@ class BenjaminiHochberg(NullTest, key=NullTestKind.BH):
 
     @staticmethod
     def mc_p(observed: float, null: np.ndarray) -> float:
-        """Monte-Carlo p with the +1 correction (Phipson & Smyth 2010); a tie counts against the claim."""
-        return (1 + int((null >= observed).sum())) / (len(null) + 1)
+        """Monte-Carlo p with the +1 correction (Phipson & Smyth 2010); a tie, rounding included, counts against the claim."""
+        return (1 + int((null >= observed - NullTest.flat).sum())) / (len(null) + 1)
 
     @staticmethod
     def adjust(p: np.ndarray) -> np.ndarray:

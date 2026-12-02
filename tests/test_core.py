@@ -22,7 +22,8 @@ def _scores(n_null: int = 20, layers: int = 4, texts: int = 200) -> ProbeScores:
 
 
 # ---- Preregistration refuses what it cannot place
-@pytest.mark.parametrize("bad", [{"alpha": 1.5}, {"margin": -0.1}, {"n_boot": 0}, {"null_test": "holm"},
+@pytest.mark.parametrize("bad", [{"alpha": 1.5}, {"margin": -0.1}, {"n_boot": 0}, {"n_boot": 19}, {"seed": -1},
+                                 {"null_test": "holm"},
                                  {"typo_key": 1}])
 def test_preregistration_refuses(rules: Preregistration, bad: dict) -> None:
     with pytest.raises(ValidationError):
@@ -230,3 +231,44 @@ def test_reference_layer_must_exist(rules: Preregistration, layer: int) -> None:
 def test_import_loads_no_heavy_dependency() -> None:
     code = "import sys, tealeaves; print(sorted({'torch', 'sklearn', 'transformers'} & set(sys.modules)))"
     assert subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, check=True).stdout.strip() == "[]"
+
+
+# ---- review round 2: each test plants the defect it names
+def test_from_arrays_refuses_probabilities_and_1d() -> None:
+    rng = np.random.default_rng(0)
+    with pytest.raises(ValidationError):  # 0.3 is a score, not "correct"; it must not read as True
+        ProbeScores.from_arrays(np.full((5, 3), 0.5), rng.random((3, 50)))
+    with pytest.raises(ValueError, match="null must be 2-D"):
+        ProbeScores.from_arrays(np.full(5, 0.5), rng.random((3, 50)) < 0.5)
+
+
+def test_plugin_refuses_abstract_and_direct_kinds() -> None:
+    with pytest.raises(TypeError, match="p_values"):
+        class Broken(NullTest, key="broken"):
+            pass
+    with pytest.raises(TypeError, match="not Plugin itself"):
+        class Loose(Plugin, key="loose"):
+            pass
+    with pytest.raises(KeyError, match=r"known: \['max_t'\]"):  # a sibling's key is not offered as known
+        type(NullTest.of(NullTestKind.MAX_T)).of(NullTestKind.BH)
+
+
+def test_rounding_tie_counts_against_the_claim(rules: Preregistration) -> None:
+    trained = 0.816  # Phase 0d blocks file: pretrained 0.8160000000000001 against nulls at 0.816
+    tied = np.nextafter(trained, 0)
+    assert BenjaminiHochberg.mc_p(trained, np.full(10, tied)) == 1.0
+    rng = np.random.default_rng(1)
+    null = rng.normal(0.6, 0.01, (20, 3))
+    null[:, 2] = np.linspace(0.70, tied, 20)  # layer 2's best null ties the trained accuracy up to one ulp
+    correct = np.stack([rng.random(1000) < a for a in (0.6, 0.6, 0.6)])
+    correct[2, :816], correct[2, 816:] = True, False
+    verdict = VerdictPolicy(rules).decide(ProbeScores.from_arrays(null, correct))[2]
+    assert verdict.nulls_at_or_above == 1 and verdict.verdict is Verdict.DEAD_SALMON
+
+
+def test_gain_exactly_on_the_margin_after_rounding_is_not_adds() -> None:
+    correct = np.zeros((2, 50), dtype=bool)
+    correct[1] = True  # every draw's gain is exactly 1.0; the margin sits one ulp below it
+    for margin in (np.nextafter(1.0, 0), np.nextafter(1.0, 2)):  # a hair below, then above: a tie both times
+        est = GainEstimate.bootstrap(correct, margin=float(margin), reference_layer=0, n_boot=1000, seed=0)
+        assert est.p_above[1] == 1.0 and est.p_below[1] == 1.0

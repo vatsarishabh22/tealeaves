@@ -35,7 +35,7 @@ class VerdictPolicy:
             raise ValueError(f"reference layer {r.reference_layer} not in a {len(scores.trained)}-layer model")
         trained, null = scores.trained, np.array(scores.null)
         p_null = self._null_test.p_values(trained, null)
-        at_or_above = (null >= trained).sum(0)  # a tie counts against the claim
+        at_or_above = (null >= trained - NullTest.flat).sum(0)  # a tie, rounding included, counts against the claim
         spread = null.std(0, ddof=1)
         gain = GainEstimate.bootstrap(np.array(scores.correct), r.margin, r.reference_layer, r.n_boot, r.seed)
         conditional = (None if scores.conditional_correct is None else
