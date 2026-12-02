@@ -1,0 +1,27 @@
+# Python-generated files
+__pycache__/
+*.py[oc]
+build/
+dist/
+wheels/
+*.egg-info
+
+# Virtual environments and tool caches
+.venv
+.idea
+.pytest_cache/
+.ruff_cache/
+.DS_Store
+
+# Claude Code local settings
+.claude/settings.local.json
+
+# private notes and design docs; public docs live at the repo root
+docs/
+CLAUDE.md
+
+# run logs (noisy; the JSONL results are the record)
+studies/*/logs/
+
+# local live-run monitor, not part of the repo
+dashboard/
