@@ -1,0 +1,26 @@
+{
+  "bert-base-uncased": {
+    "final_trained": true,
+    "steps": [
+      {"step": "0k", "repo": "google/multiberts-seed_0-step_0k", "revision": "93e2ee33230f548b15bebc8c936f0cb5ef17b37a"},
+      {"step": "20k", "repo": "google/multiberts-seed_0-step_20k", "revision": "8c40009a439f3e7f9c5844f1707a4a1c46197b99"},
+      {"step": "40k", "repo": "google/multiberts-seed_0-step_40k", "revision": "49397d8a5abe7a220e7adc5d9e10ded4c44f9c9b"},
+      {"step": "100k", "repo": "google/multiberts-seed_0-step_100k", "revision": "144b03be7bcb188b4c32b1b1d1b4588e3492de07"},
+      {"step": "200k", "repo": "google/multiberts-seed_0-step_200k", "revision": "6eb8d7b244d784fab45aa1905917622063585c8a"},
+      {"step": "500k", "repo": "google/multiberts-seed_0-step_500k", "revision": "7a3142802965daf1d830a8d7ef20fc07bb52a388"},
+      {"step": "1000k", "repo": "google/multiberts-seed_0-step_1000k", "revision": "6d16dba114c3c91aecee3526ffbaac84f7f5e90f"},
+      {"step": "2000k", "repo": "google/multiberts-seed_0-step_2000k", "revision": "acbb57400e56236672bd2d794196ff0280082a14"}
+    ]
+  },
+  "EleutherAI/pythia-160m": {
+    "final_trained": false,
+    "steps": [
+      {"step": "0", "repo": "EleutherAI/pythia-160m", "revision": "0cf035e7d55e9b2fbec7f2db0c0c32670146b9b1"},
+      {"step": "512", "repo": "EleutherAI/pythia-160m", "revision": "700e8c2b860f97ff8fc55b237e75e92ada629553"},
+      {"step": "1000", "repo": "EleutherAI/pythia-160m", "revision": "f711eaa4e5158955f6fcdff84a2145158b739f77"},
+      {"step": "4000", "repo": "EleutherAI/pythia-160m", "revision": "b0f0e0245cd0942bcf9389f4145bc9c8cd2517fd"},
+      {"step": "16000", "repo": "EleutherAI/pythia-160m", "revision": "13af86250de4e88e9c788ba8d7fb5b0e8a4afb7a"},
+      {"step": "64000", "repo": "EleutherAI/pythia-160m", "revision": "aac0de458f9106a48f9e58f4ad7ba03f86753932"}
+    ]
+  }
+}
