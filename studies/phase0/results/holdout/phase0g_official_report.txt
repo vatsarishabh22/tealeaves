@@ -1,0 +1,86 @@
+##### bert-base-uncased
+phase0g_holdout_bert-base-uncased_review_test_o5000_n6000_len512_scale_C0.01_s0.jsonl: eval n=5998; A = 100 random-layer models (max-T, floor 0.0099); B = gain over L0 vs margin 0.02 (bootstrap, BH)
+layer    acc    gain            95% CI     p_A     p>m     p<m  disc   N@80%  verdict
+    0  0.809  +0.000 [+0.000, +0.000]  1.0000  1.0000  1.0000 0.000       -  reference (embeddings)
+    1  0.806  -0.003 [-0.010, +0.003]  0.6634  1.0000  0.0004 0.066    1468  DEAD SALMON
+    2  0.807  -0.002 [-0.010, +0.006]  0.1287  1.0000  0.0004 0.089    2227  DEAD SALMON
+    3  0.808  -0.002 [-0.009, +0.006]  0.0297  1.0000  0.0004 0.094    2417  NO MEANINGFUL GAIN
+    4  0.812  +0.003 [-0.006, +0.011]  0.0099  1.0000  0.0006 0.110    4515  NO MEANINGFUL GAIN
+    5  0.817  +0.008 [-0.001, +0.017]  0.0099  1.0000  0.0084 0.123    9795  NO MEANINGFUL GAIN
+    6  0.830  +0.021 [+0.012, +0.030]  0.0099  0.7285  1.0000 0.125 3335316  UNDETERMINED
+    7  0.838  +0.029 [+0.020, +0.038]  0.0099  0.0620  1.0000 0.133   21218  UNDETERMINED
+    8  0.845  +0.036 [+0.027, +0.046]  0.0099  0.0014  1.0000 0.136    6211  ADDS
+    9  0.863  +0.054 [+0.044, +0.064]  0.0099  0.0003  1.0000 0.150    1574  ADDS
+   10  0.868  +0.058 [+0.049, +0.068]  0.0099  0.0003  1.0000 0.152    1227  ADDS
+   11  0.865  +0.056 [+0.046, +0.066]  0.0099  0.0003  1.0000 0.161    1518  ADDS
+   12  0.863  +0.054 [+0.044, +0.064]  0.0099  0.0003  1.0000 0.161    1651  ADDS
+label shuffle (100): mean 0.499, max 0.570, pretrained beats all at every layer: True -> PASS
+checkpoint curve (best layer, 95% CI half-width <= 0.013):
+       ckpt_0k: best L0 0.733
+      ckpt_20k: best L10 0.770
+      ckpt_40k: best L11 0.800
+     ckpt_100k: best L12 0.816
+     ckpt_200k: best L12 0.828
+     ckpt_500k: best L11 0.850
+    ckpt_1000k: best L11 0.863
+    ckpt_2000k: best L11 0.867
+    pretrained: best L10 0.868
+##### roberta-base
+phase0g_holdout_roberta-base_review_test_o5000_n6000_len512_scale_C0.01_s0.jsonl: eval n=5998; A = 100 random-layer models (max-T, floor 0.0099); B = gain over L0 vs margin 0.02 (bootstrap, BH)
+layer    acc    gain            95% CI     p_A     p>m     p<m  disc   N@80%  verdict
+    0  0.813  +0.000 [+0.000, +0.000]  1.0000  1.0000  1.0000 0.000       -  reference (embeddings)
+    1  0.823  +0.010 [+0.003, +0.017]  0.0099  0.9969  0.0384 0.080    9645  NO MEANINGFUL GAIN
+    2  0.834  +0.022 [+0.014, +0.030]  0.0099  0.3768  1.0000 0.097  512178  UNDETERMINED
+    3  0.847  +0.034 [+0.026, +0.042]  0.0099  0.0010  1.0000 0.111    6912  ADDS
+    4  0.862  +0.049 [+0.040, +0.058]  0.0099  0.0001  1.0000 0.124    1710  ADDS
+    5  0.881  +0.069 [+0.060, +0.078]  0.0099  0.0001  1.0000 0.134     663  ADDS
+    6  0.898  +0.085 [+0.076, +0.095]  0.0099  0.0001  1.0000 0.150     408  ADDS
+    7  0.903  +0.090 [+0.080, +0.100]  0.0099  0.0001  1.0000 0.154     363  ADDS
+    8  0.909  +0.096 [+0.087, +0.106]  0.0099  0.0001  1.0000 0.154     302  ADDS
+    9  0.904  +0.091 [+0.082, +0.101]  0.0099  0.0001  1.0000 0.153     345  ADDS
+   10  0.902  +0.089 [+0.079, +0.099]  0.0099  0.0001  1.0000 0.151     363  ADDS
+   11  0.905  +0.093 [+0.083, +0.102]  0.0099  0.0001  1.0000 0.149     321  ADDS
+   12  0.901  +0.088 [+0.078, +0.097]  0.0099  0.0001  1.0000 0.151     376  ADDS
+label shuffle (100): mean 0.499, max 0.575, pretrained beats all at every layer: True -> PASS
+##### gpt2
+phase0g_holdout_gpt2_review_test_o5000_n6000_len512_scale_C0.01_s0.jsonl: eval n=5998; A = 100 random-layer models (max-T, floor 0.0099); B = gain over L0 vs margin 0.02 (bootstrap, BH)
+layer    acc    gain            95% CI     p_A     p>m     p<m  disc   N@80%  verdict
+    0  0.825  +0.000 [+0.000, +0.000]  1.0000  1.0000  1.0000 0.000       -  reference (embeddings)
+    1  0.821  -0.004 [-0.012, +0.003]  0.0495  1.0000  0.0004 0.094    1916  NO MEANINGFUL GAIN
+    2  0.823  -0.002 [-0.010, +0.006]  0.0099  1.0000  0.0004 0.094    2313  NO MEANINGFUL GAIN
+    3  0.824  -0.001 [-0.009, +0.008]  0.0099  1.0000  0.0004 0.101    2874  NO MEANINGFUL GAIN
+    4  0.840  +0.015 [+0.007, +0.023]  0.0099  1.0000  0.3942 0.104   54012  UNDETERMINED
+    5  0.850  +0.025 [+0.017, +0.034]  0.0099  0.1539  1.0000 0.109   46004  UNDETERMINED
+    6  0.858  +0.033 [+0.024, +0.042]  0.0099  0.0033  1.0000 0.120    8720  ADDS
+    7  0.875  +0.050 [+0.041, +0.059]  0.0099  0.0002  1.0000 0.133    1808  ADDS
+    8  0.882  +0.057 [+0.048, +0.067]  0.0099  0.0002  1.0000 0.138    1191  ADDS
+    9  0.881  +0.056 [+0.047, +0.066]  0.0099  0.0002  1.0000 0.142    1286  ADDS
+   10  0.880  +0.055 [+0.046, +0.065]  0.0099  0.0002  1.0000 0.143    1386  ADDS
+   11  0.877  +0.052 [+0.043, +0.062]  0.0099  0.0002  1.0000 0.145    1662  ADDS
+   12  0.871  +0.046 [+0.036, +0.056]  0.0099  0.0002  1.0000 0.147    2624  ADDS
+label shuffle (100): mean 0.498, max 0.575, pretrained beats all at every layer: True -> PASS
+##### EleutherAI/pythia-160m
+phase0g_holdout_pythia-160m_review_test_o5000_n6000_len512_scale_C0.01_s0.jsonl: eval n=5998; A = 100 random-layer models (max-T, floor 0.0099); B = gain over L0 vs margin 0.02 (bootstrap, BH)
+layer    acc    gain            95% CI     p_A     p>m     p<m  disc   N@80%  verdict
+    0  0.806  +0.000 [+0.000, +0.000]  1.0000  1.0000  1.0000 0.000       -  reference (embeddings)
+    1  0.805  -0.000 [-0.008, +0.007]  0.0099  1.0000  0.0006 0.086    2520  NO MEANINGFUL GAIN
+    2  0.809  +0.003 [-0.005, +0.011]  0.0099  1.0000  0.0006 0.104    4360  NO MEANINGFUL GAIN
+    3  0.823  +0.017 [+0.008, +0.026]  0.0099  0.8692  1.0000 0.122  183648  UNDETERMINED
+    4  0.845  +0.040 [+0.030, +0.049]  0.0099  0.0001  1.0000 0.139    4378  ADDS
+    5  0.851  +0.045 [+0.035, +0.055]  0.0099  0.0001  1.0000 0.146    2794  ADDS
+    6  0.854  +0.049 [+0.039, +0.059]  0.0099  0.0001  1.0000 0.150    2179  ADDS
+    7  0.865  +0.059 [+0.049, +0.069]  0.0099  0.0001  1.0000 0.157    1219  ADDS
+    8  0.863  +0.057 [+0.047, +0.067]  0.0099  0.0001  1.0000 0.162    1378  ADDS
+    9  0.862  +0.056 [+0.046, +0.066]  0.0099  0.0001  1.0000 0.161    1477  ADDS
+   10  0.862  +0.057 [+0.047, +0.067]  0.0099  0.0001  1.0000 0.159    1402  ADDS
+   11  0.859  +0.053 [+0.043, +0.063]  0.0099  0.0001  1.0000 0.161    1778  ADDS
+   12  0.854  +0.048 [+0.038, +0.058]  0.0099  0.0001  1.0000 0.162    2412  ADDS
+label shuffle (100): mean 0.498, max 0.566, pretrained beats all at every layer: True -> PASS
+checkpoint curve (best layer, 95% CI half-width <= 0.013):
+        ckpt_0: best L0 0.723
+      ckpt_512: best L0 0.736
+     ckpt_1000: best L4 0.761
+     ckpt_4000: best L8 0.828
+    ckpt_16000: best L7 0.851
+    ckpt_64000: best L8 0.865
+    pretrained: best L7 0.865
