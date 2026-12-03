@@ -1,0 +1,11 @@
+{
+  "models": {
+    "bert-base-uncased": "86b5e0934494bd15c9632b12f734a8a67f723594",
+    "roberta-base": "e2da8e2f811d1448a5b465c236feacd80ffbac7b",
+    "gpt2": "607a30d783dfa663caf39e06633721c8d4cfcd7e",
+    "EleutherAI/pythia-160m": "50f5173d932e8e61f858120bcb800b97af589f46"
+  },
+  "datasets": {
+    "stanfordnlp/imdb": "e6281661ce1c48d982bc483cf8a173c1bbeb5d31"
+  }
+}
