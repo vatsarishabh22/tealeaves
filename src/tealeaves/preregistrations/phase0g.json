@@ -5,5 +5,6 @@
   "reference_layer": 0,
   "n_boot": 10000,
   "seed": 0,
-  "null_test": "max_t"
+  "null_test": "max_t",
+  "n_null": 100
 }

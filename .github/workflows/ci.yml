@@ -57,7 +57,7 @@ jobs:
       - run: uv pip install $(uv export --frozen --no-hashes --no-emit-project | grep -E '^(transformers|datasets|pytest|pyright)==' | cut -d' ' -f1)
       # adapters import torch, so they type-check here; their Phase 0 parity tests (`-m models`) download and stay local
       - run: uv run --no-sync pyright src tests
-      - run: uv run --no-sync pytest -q tests/test_equivalence_phase0.py tests/test_adapters.py
+      - run: uv run --no-sync pytest -q tests/test_equivalence_phase0.py tests/test_adapters.py tests/test_runner.py
 
   package:
     name: tealeaves · package

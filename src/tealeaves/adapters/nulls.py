@@ -8,6 +8,7 @@ from abc import ABC
 from enum import StrEnum
 from functools import cache
 from importlib.resources import files
+from typing import ClassVar
 
 import numpy as np
 import torch
@@ -27,6 +28,8 @@ class NullKind(StrEnum):
 
 
 class NullModel(Plugin, ABC):
+    judged: ClassVar[bool] = True  # its rows are test A's nulls; False: read as a sanity check or a curve
+
     def __init_subclass__(cls, key: object = None, **kwargs: object) -> None:
         if key is not None:  # a null that replaces nothing would be the trained model: every layer DEAD SALMON
             replaced = [m for m in ("model", "labels") if getattr(cls, m) is not getattr(NullModel, m)]
@@ -91,6 +94,8 @@ class BlocksReinit(NullModel, key=NullKind.BLOCKS):
 class LabelShuffle(NullModel, key=NullKind.LABEL_SHUFFLE):
     """The trained model with permuted labels: the probe's own capacity to fit noise."""
 
+    judged = False
+
     def labels(self, labels: np.ndarray, index: int) -> np.ndarray:
         return np.random.default_rng(self.seed(index)).permutation(labels)
 
@@ -117,6 +122,8 @@ class EarlyCheckpoint(NullModel, key=NullKind.CHECKPOINT):
     """Checkpoints of a training run, early to late. For BERT they are MultiBERTs seed 0, a separate run of the same
     architecture, whose fully trained last step is not served. The later steps are partly trained and there are
     only 6 or 7, so the p-floor stays high: read the result as a training curve, not a verdict."""
+
+    judged = False
 
     @staticmethod
     @cache
