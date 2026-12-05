@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from types import SimpleNamespace
+
 import pytest
 
 pytest.importorskip("torch")
@@ -9,8 +11,9 @@ pytest.importorskip("torch")
 import numpy as np
 import torch
 from pydantic import ValidationError
+from transformers import BatchEncoding
 
-from tealeaves.adapters.models import ModelAdapter
+from tealeaves.adapters.models import Forward, ModelAdapter
 from tealeaves.adapters.nulls import CheckpointStep, NullKind, NullModel
 from tealeaves.adapters.probes import LinearSettings, Probe, ProbeKind
 from tealeaves.adapters.revisions import Revisions
@@ -150,3 +153,95 @@ def test_probe_refuses_labels_that_do_not_match_the_texts() -> None:
     y = np.array([0, 1] * 10)
     with pytest.raises(ValueError, match="eval_y has shape \\(1,\\)"):
         Probe.of(ProbeKind.LINEAR).correct(x, y, x, np.array([1]), LinearSettings(C=1.0, scaler=True))
+
+
+class _Stub(torch.nn.Module):
+    """Two layers of small integers, so every sum is exact and every forward mode must give the same features.
+    Records what each batch looked like: its texts (first token), its width, and whether fp16 autocast was on."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.emb = torch.nn.Embedding(64, 4)
+        self.emb.weight.data = torch.randint(-8, 8, (64, 4), generator=torch.Generator().manual_seed(0)).float()
+        self.seen: list[tuple[list[int], int, bool]] = []
+
+    def forward(self, input_ids: torch.Tensor, attention_mask: torch.Tensor, output_hidden_states: bool) -> SimpleNamespace:
+        self.seen.append((input_ids[:, 0].tolist(), input_ids.shape[1], torch.is_autocast_enabled(input_ids.device.type)))
+        h = self.emb(input_ids)
+        return SimpleNamespace(hidden_states=(h, 2 * h + 1))
+
+
+def _encoding(lengths: list[int], left: bool = False) -> BatchEncoding:
+    """Text i starts with token 10 + i and is padded (pad 0) to the longest, on the right unless `left`."""
+    width = max(lengths)
+    ids = [[10 + i] + [1 + (i + j) % 9 for j in range(n - 1)] for i, n in enumerate(lengths)]
+    pad = (lambda row, p: p + row) if left else (lambda row, p: row + p)
+    return BatchEncoding({"input_ids": torch.tensor([pad(r, [0] * (width - len(r))) for r in ids]),
+                          "attention_mask": torch.tensor([pad([1] * n, [0] * (width - n)) for n in lengths])})
+
+
+def _runs_here(forward: Forward) -> bool:
+    return not (forward.half and ModelAdapter.device() == "cpu")
+
+
+def test_the_default_forward_is_padded_and_fp16_is_refused_where_it_would_run_on_the_cpu(
+        monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(ModelAdapter, "device", staticmethod(lambda: "cpu"))  # cached: patched, so a GPU host checks it too
+    assert ModelAdapter(name="gpt2", max_len=8).forward is Forward.PADDED  # the only mode equal to Phase 0
+    saved = ModelAdapter.model_validate_json('{"name": "gpt2", "max_len": 8, "forward": "bucketed_fp16"}')  # a GPU run's config
+    for adapter in (saved, ModelAdapter(name="gpt2", max_len=8).model_copy(update={"forward": Forward.BUCKETED_FP16})):
+        with pytest.raises(ValueError, match="needs a GPU; on the CPU use bucketed"):
+            adapter.features(_Stub(), _encoding([2, 1]))
+
+
+def test_every_forward_mode_gives_the_texts_features_in_their_order() -> None:
+    enc = _encoding([5, 2, 5, 5, 1])
+    padded, *fast = (ModelAdapter(name="gpt2", max_len=8, batch=2, forward=f).features(_Stub(), enc)
+                     for f in Forward if _runs_here(f))
+    assert padded.shape == (2, 5, 4) and fast and all(np.array_equal(f, padded) for f in fast)
+
+
+def test_bucketed_modes_refuse_a_mask_that_is_not_right_padded_where_padded_pools_it_right() -> None:
+    """A cut keeps each row's first columns: a left pad or a gap would keep pads and drop real tokens."""
+    right, left = _encoding([5, 2, 5]), _encoding([5, 2, 5], left=True)
+    gap = BatchEncoding({**right, "attention_mask": torch.tensor([[1, 1, 0, 1, 1], [1, 1, 0, 0, 0], [1] * 5])})
+    padded = ModelAdapter(name="gpt2", max_len=8)
+    assert np.array_equal(padded.features(_Stub(), left), padded.features(_Stub(), right))
+    for forward in filter(_runs_here, (Forward.BUCKETED, Forward.BUCKETED_FP16)):
+        for enc in (left, gap):
+            with pytest.raises(ValueError, match="needs right-padded encodings"):
+                ModelAdapter(name="gpt2", max_len=8, forward=forward).features(_Stub(), enc)
+
+
+@pytest.mark.skipif(ModelAdapter.device() == "cpu", reason="an encoding already on a GPU needs a GPU")
+def test_every_mode_takes_an_encoding_already_on_the_gpu() -> None:
+    enc = _encoding([5, 2, 5, 5, 1])
+    on_gpu = BatchEncoding({k: v.to(ModelAdapter.device()) for k, v in enc.items()})
+    for forward in Forward:
+        adapter = ModelAdapter(name="gpt2", max_len=8, batch=2, forward=forward)
+        assert np.array_equal(adapter.features(_Stub(), on_gpu), adapter.features(_Stub(), enc)), forward
+
+
+@pytest.mark.parametrize(("forward", "batches"), [
+    (Forward.PADDED, [([10, 11], 5, False), ([12, 13], 5, False), ([14], 5, False)]),
+    # longest first, ties (texts 0, 2, 3 at 5 tokens) in their own order, each batch cut to its longest text
+    (Forward.BUCKETED, [([10, 12], 5, False), ([13, 11], 5, False), ([14], 1, False)]),
+    (Forward.BUCKETED_FP16, [([10, 12], 5, True), ([13, 11], 5, True), ([14], 1, True)]),
+])
+def test_each_mode_builds_its_batches(forward: Forward, batches: list[tuple[list[int], int, bool]]) -> None:
+    if not _runs_here(forward):
+        pytest.skip("fp16 runs on a GPU only; its refusal on the CPU is tested above")
+    adapter = ModelAdapter(name="gpt2", max_len=8, batch=2, forward=forward)
+    stub = _Stub()
+    adapter.features(stub, _encoding([5, 2, 5, 5, 1]))
+    assert stub.seen == batches
+
+
+def test_tied_texts_keep_their_order_so_a_call_always_builds_the_same_batches(monkeypatch: pytest.MonkeyPatch) -> None:
+    """torch's default sort reorders ties from about 40 texts on (measured on the CPU); at max_len many texts tie."""
+    monkeypatch.setattr(ModelAdapter, "device", staticmethod(lambda: "cpu"))
+    lengths = [1 + (7 * i) % 3 for i in range(48)]
+    stub = _Stub()
+    ModelAdapter(name="gpt2", max_len=8, batch=4, forward=Forward.BUCKETED).features(stub, _encoding(lengths))
+    seen = [first - 10 for rows, _, _ in stub.seen for first in rows]
+    assert seen == sorted(range(48), key=lambda i: -lengths[i])  # Python's sort is stable

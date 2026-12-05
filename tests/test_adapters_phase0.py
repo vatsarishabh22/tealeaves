@@ -12,7 +12,7 @@ pytestmark = pytest.mark.models
 import run as old
 import torch
 
-from tealeaves.adapters.models import ModelAdapter
+from tealeaves.adapters.models import Forward, ModelAdapter
 from tealeaves.adapters.nulls import EarlyCheckpoint, NullKind, NullModel
 from tealeaves.adapters.probes import LinearSettings, Probe, ProbeKind
 from tealeaves.adapters.tasks import Split, Task, TaskKind
@@ -54,6 +54,39 @@ def test_features_nulls_and_probe_equal_phase0(name: str, texts: tuple[list[str]
     got = Probe.of(ProbeKind.LINEAR).correct(feats[:, ::2], y[::2], feats[:, 1::2], texts[1][1::2],
                                                LinearSettings(C=0.01, scaler=True))
     assert np.array_equal(got, old.fit_grade(feats[:, ::2], y[::2], feats[:, 1::2], texts[1][1::2], True, 0.01))
+
+
+@pytest.mark.parametrize("name", ["bert-base-uncased", "roberta-base", "gpt2", "EleutherAI/pythia-160m"])
+def test_padded_equals_phase0_at_512_tokens_and_fast_modes_stay_close(name: str, texts: tuple[list[str], np.ndarray],
+                                                                     monkeypatch: pytest.MonkeyPatch) -> None:
+    """At 512 tokens texts differ in length, so a bucketed batch is really cut (at 128 nearly all fill the window)."""
+    monkeypatch.setattr(old, "DEVICE", ModelAdapter.device())
+    model = ModelAdapter(name=name, max_len=512).trained()
+    enc = ModelAdapter(name=name, max_len=512).tokenize(texts[0])
+    padded = ModelAdapter(name=name, max_len=512).features(model, enc)
+    assert np.array_equal(padded, old.layer_features(model, old.tokenize(texts[0], 512, name)))
+    scale = np.abs(padded).max(axis=(1, 2), keepdims=True)
+    for forward, bound in ((Forward.BUCKETED, 1e-6), (Forward.BUCKETED_FP16, 2e-3)):  # MPS max 2.4e-7, 4.5e-4; CPU bucketed passes; CUDA unmeasured
+        if forward.half and ModelAdapter.device() == "cpu":
+            continue  # refused there
+        fast = ModelAdapter(name=name, max_len=512, forward=forward).features(model, enc)
+        assert (np.abs(fast - padded) / scale).max() <= bound, forward
+
+
+@pytest.mark.skipif(ModelAdapter.device() == "cpu", reason="7000 texts x 3 modes per model: GPU only")
+@pytest.mark.parametrize("name", ["bert-base-uncased", "roberta-base", "gpt2", "EleutherAI/pythia-160m"])
+def test_fast_modes_flip_at_most_12_of_6000_texts_per_layer(name: str) -> None:
+    """The owner's tolerance (0.002 per layer, 2026-12-03), at the sizes it was set for: 1000 design, 6000 eval texts."""
+    task, settings = Task.of(TaskKind.IMDB_SENTIMENT), LinearSettings(C=0.01, scaler=True)
+    (dx, dy), (ex, ey) = task.texts(1000, 0, Split.TRAIN, 0), task.texts(6000, 0, Split.TRAIN, 500)
+    model = ModelAdapter(name=name, max_len=512).trained()
+    encs = [ModelAdapter(name=name, max_len=512).tokenize(x) for x in (dx, ex)]  # the same in every mode
+    correct = {}
+    for forward in Forward:
+        d, e = (ModelAdapter(name=name, max_len=512, forward=forward).features(model, enc) for enc in encs)
+        correct[forward] = Probe.of(ProbeKind.LINEAR).correct(d, dy, e, ey, settings)
+    for forward in (Forward.BUCKETED, Forward.BUCKETED_FP16):
+        assert (correct[forward] != correct[Forward.PADDED]).sum(1).max() <= 12, forward
 
 
 def test_checkpoint_rows_equal_phase0_at_pinned_commits() -> None:

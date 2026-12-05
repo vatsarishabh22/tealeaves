@@ -3,6 +3,7 @@ Weights load in the dtype the model's config names (transformers' default): Pyth
 
 from __future__ import annotations
 
+from enum import StrEnum
 from functools import cache
 
 import numpy as np
@@ -14,10 +15,30 @@ from tealeaves.adapters.revisions import Commit, Revisions
 from tealeaves.core.contracts import FrozenModel
 
 
+class Forward(StrEnum):
+    """How texts go through the model. Only `padded` equals Phase 0 bit for bit: cutting a batch to its longest text
+    changes the float sums, so in the bucketed modes a text's features depend on which texts share its batch."""
+
+    PADDED = "padded"
+    BUCKETED = "bucketed"
+    BUCKETED_FP16 = "bucketed_fp16"
+
+    @property
+    def cut(self) -> bool:
+        """Sort texts by real length and cut each batch to its longest: ~1.8x faster at 512 tokens."""
+        return self is not Forward.PADDED
+
+    @property
+    def half(self) -> bool:
+        """fp16 autocast on the GPU: ~1.8x more; nothing for a model already loaded in fp16 (Pythia)."""
+        return self is Forward.BUCKETED_FP16
+
+
 class ModelAdapter(FrozenModel):
     name: str
     max_len: int = Field(gt=0)
     batch: int = Field(default=32, gt=0)
+    forward: Forward = Forward.PADDED
 
     @staticmethod
     @cache
@@ -47,6 +68,7 @@ class ModelAdapter(FrozenModel):
             raise ValueError(f"max_len {self.max_len} exceeds the {limit} positions {self.name} has")
         if tok.pad_token is None:  # GPT-2 / Pythia: pad with EOS; the attention mask drops it from pooling
             tok.pad_token = tok.eos_token
+        tok.padding_side = "right"  # a bucketed batch is cut at its longest text: only trailing pads may be dropped
         enc = tok(texts, padding=True, truncation=True, max_length=self.max_len, return_tensors="pt",
                   return_special_tokens_mask=True)
         real = enc["attention_mask"] * (1 - enc.pop("special_tokens_mask"))
@@ -57,12 +79,27 @@ class ModelAdapter(FrozenModel):
 
     @torch.no_grad()
     def features(self, model: torch.nn.Module, enc: BatchEncoding) -> np.ndarray:
-        """Mask-aware mean-pooled hidden states, (layers, n_texts, hidden)."""
-        model = model.to(self.device()).eval()
+        """Mask-aware mean-pooled hidden states, (layers, n_texts, hidden), in the texts' order; pooled in fp32."""
+        device = self.device()
+        if self.forward.half and device == "cpu":  # checked where it runs: a GPU run's config still loads on a laptop
+            raise ValueError(f"forward {self.forward} needs a GPU; on the CPU use {Forward.BUCKETED}")  # 8x slower there
+        mask = enc["attention_mask"].cpu()
+        lengths = mask.sum(1)
+        if self.forward.cut and not torch.equal(mask, (torch.arange(mask.shape[1]) < lengths[:, None]).to(mask.dtype)):
+            raise ValueError(f"forward {self.forward} cuts each batch after its longest text: it needs right-padded "
+                             "encodings, as tokenize makes")
+        model = model.to(device).eval()
+        # stable: texts tied at max_len keep their order, so the same call always builds the same batches
+        order = torch.argsort(lengths, descending=True, stable=True) if self.forward.cut else torch.arange(len(lengths))
         chunks = []
-        for i in range(0, enc["input_ids"].shape[0], self.batch):
-            part = {k: v[i : i + self.batch].to(self.device()) for k, v in enc.items()}
+        for i in range(0, len(order), self.batch):
+            rows = order[i : i + self.batch]
+            width = int(lengths[rows].max()) if self.forward.cut else enc["input_ids"].shape[1]
+            part = {k: v[rows, :width].to(device) for k, v in enc.items()}
             mask = part["attention_mask"].unsqueeze(-1).float()
-            hidden = model(**part, output_hidden_states=True).hidden_states
-            chunks.append(torch.stack([(h * mask).sum(1) / mask.sum(1) for h in hidden]).float().cpu().numpy())
-        return np.concatenate(chunks, axis=1)
+            with torch.autocast(device, dtype=torch.float16, enabled=self.forward.half):
+                hidden = model(**part, output_hidden_states=True).hidden_states
+            chunks.append(torch.stack([(h.float() * mask).sum(1) / mask.sum(1) for h in hidden]).cpu().numpy())
+        features = np.concatenate(chunks, axis=1)
+        features[:, order.numpy()] = features.copy()  # back to the texts' order
+        return features
