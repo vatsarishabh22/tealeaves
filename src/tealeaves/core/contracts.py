@@ -41,6 +41,7 @@ class Preregistration(FrozenModel):
     n_boot: int = Field(gt=0)
     seed: int = Field(ge=0)
     null_test: NullTestKind
+    n_null: int = Field(ge=3)  # B, read by the runner; >= 3 as ProbeScores needs; a floor >= alpha loads: UNDERPOWERED
 
     @model_validator(mode="after")
     def _test_b_can_pass(self) -> Preregistration:
