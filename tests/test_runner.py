@@ -17,9 +17,9 @@ from transformers import BatchEncoding
 from tealeaves import Preregistration
 from tealeaves.adapters.models import ModelAdapter
 from tealeaves.adapters.nulls import BlocksReinit, NullKind
-from tealeaves.adapters.probes import LinearSettings
+from tealeaves.adapters.probes import LinearProbe, LinearSettings
 from tealeaves.adapters.tasks import ImdbSentiment, Split, TaskKind
-from tealeaves.runner.check import Claim, TextSelection, check
+from tealeaves.runner.check import Claim, Shared, TextSelection, check, sanity
 from tealeaves.runner.store import RowStore
 
 
@@ -114,3 +114,39 @@ def test_identity_names_the_device_and_library_versions_and_correctness_lands_be
         check(_claim(probe=LinearSettings(C=2.0, scaler=True)), _rules(rules), tmp_path)
     fresh = next(p for p in tmp_path.glob("gpt2_*.jsonl") if p != store)
     assert len(fresh.read_text().splitlines()) == 1  # no trained row without its correctness
+
+
+def test_label_shuffles_reuse_the_trained_features_and_a_full_store_takes_none(
+        measured: list[str], rules: Preregistration, tmp_path: Path) -> None:
+    claim, four = _claim(null=NullKind.LABEL_SHUFFLE), _rules(rules, n_shuffle=4)
+    got = sanity(claim, four, tmp_path)
+    assert measured == ["trained", "trained"]  # design and eval features, once for the trained row and 4 shuffles
+    assert got.sanity.n_shuffle == 4 and got.store != check(_claim(), _rules(rules), tmp_path).store
+    measured.clear()
+    assert sanity(claim, four, tmp_path) == got and measured == []
+
+
+def test_sanity_reads_label_shuffles_only(measured: list[str], rules: Preregistration, tmp_path: Path) -> None:
+    for kind in (NullKind.BLOCKS, NullKind.CHECKPOINT):
+        with pytest.raises(ValueError, match="reads label shuffles, got null"):
+            sanity(_claim(null=kind), _rules(rules), tmp_path)
+    assert measured == []
+
+
+def test_drop_removes_every_shared_eval_text_with_its_label(measured: list[str], rules: Preregistration, tmp_path: Path,
+                                                            monkeypatch: pytest.MonkeyPatch) -> None:
+    seen: list[tuple[list[str], np.ndarray]] = []
+    tokenize, correct = ModelAdapter.tokenize, LinearProbe.correct
+    monkeypatch.setattr(ModelAdapter, "tokenize", lambda self, texts: seen.append((texts, np.array([]))) or tokenize(self, texts))
+    monkeypatch.setattr(LinearProbe, "correct", lambda self, dx, dy, ex, ey, s: seen.append(([], ey)) or correct(self, dx, dy, ex, ey, s))
+    claim = _claim(evaluation=TextSelection(n=16, seed=0, split=Split.TRAIN, offset=6), shared=Shared.DROP)
+    for refuse in (Shared.REFUSE, "refuse"):  # model_copy does not validate: a plain str must refuse too
+        with pytest.raises(ValueError, match="4 texts are in both"):
+            check(claim.model_copy(update={"shared": refuse}), _rules(rules), tmp_path)
+    with pytest.raises(ValueError, match="nothing left to grade"):
+        check(claim.model_copy(update={"evaluation": claim.design}), _rules(rules), tmp_path)
+    got = check(claim, _rules(rules), tmp_path)
+    graded, eval_y = seen[1][0], seen[2][1]  # tokenize design, tokenize eval, then the trained probe
+    assert got.dropped == 4 and graded == [f"{c}{i}" for c in "pn" for i in range(8, 14)]
+    assert eval_y.tolist() == [int(t[0] == "p") for t in graded]
+    assert len(np.load((tmp_path / got.store).with_suffix(".npy"))[0]) == 12

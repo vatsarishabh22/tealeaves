@@ -3,6 +3,8 @@ Needs the models and data: `pytest -m models` (skipped without torch)."""
 
 from __future__ import annotations
 
+import re
+
 import numpy as np
 import pytest
 
@@ -166,3 +168,12 @@ def test_blocks_null_whose_embeddings_were_not_kept_is_refused(monkeypatch: pyte
     monkeypatch.setattr(torch.nn.Module, "load_state_dict", lambda self, *a, **k: None)  # the kept weights never land
     with pytest.raises(ValueError, match="layer 0 differs"):
         NullModel.of(NullKind.BLOCKS).model("gpt2", 0)
+
+
+def test_contains_bad_on_imdb_train_is_the_measured_count_with_no_shared_text() -> None:
+    rows = Task.reviews(Split.TRAIN, 0)
+    assert (len(rows), sum(re.search(r"\bbad\b", t, re.IGNORECASE) is not None for t, _ in rows)) == (25000, 5904)
+    task = Task.of(TaskKind.IMDB_CONTAINS_BAD)
+    (dx, dy), (ex, ey) = task.texts(1000, 0, Split.TRAIN, 0), task.texts(6000, 0, Split.TRAIN, 1500)
+    assert all((re.search(r"\bbad\b", t, re.IGNORECASE) is not None) == bool(y) for t, y in zip(dx + ex, [*dy, *ey]))
+    assert not set(dx) & set(ex)

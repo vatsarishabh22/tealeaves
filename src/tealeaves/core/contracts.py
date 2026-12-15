@@ -42,6 +42,8 @@ class Preregistration(FrozenModel):
     seed: int = Field(ge=0)
     null_test: NullTestKind
     n_null: int = Field(ge=3)  # B, read by the runner; >= 3 as ProbeScores needs; a floor >= alpha loads: UNDERPOWERED
+    n_shuffle: int = Field(gt=0)  # label shuffles the sanity check reads
+    shuffle_tolerance: float = Field(ge=0, lt=0.5)  # how far the shuffles' mean may sit from chance; 0.5 never fails
 
     @model_validator(mode="after")
     def _test_b_can_pass(self) -> Preregistration:

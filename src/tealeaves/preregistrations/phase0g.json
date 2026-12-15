@@ -6,5 +6,7 @@
   "n_boot": 10000,
   "seed": 0,
   "null_test": "max_t",
-  "n_null": 100
+  "n_null": 100,
+  "n_shuffle": 100,
+  "shuffle_tolerance": 0.02
 }

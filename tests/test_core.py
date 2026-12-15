@@ -13,6 +13,7 @@ from tealeaves import NullTestKind, Preregistration, ProbeScores, Verdict, Verdi
 from tealeaves.core.gain import GainEstimate
 from tealeaves.core.null_tests import BenjaminiHochberg, NullTest
 from tealeaves.core.plugin import Plugin
+from tealeaves.core.sanity import shuffle_sanity
 
 
 def _scores(n_null: int = 20, layers: int = 4, texts: int = 200) -> ProbeScores:
@@ -23,7 +24,7 @@ def _scores(n_null: int = 20, layers: int = 4, texts: int = 200) -> ProbeScores:
 
 # ---- Preregistration refuses what it cannot place
 @pytest.mark.parametrize("bad", [{"alpha": 1.5}, {"margin": -0.1}, {"n_boot": 0}, {"n_boot": 19}, {"seed": -1},
-                                 {"null_test": "holm"},
+                                 {"null_test": "holm"}, {"n_shuffle": 0}, {"shuffle_tolerance": -0.1}, {"shuffle_tolerance": 0.5},
                                  {"typo_key": 1}])
 def test_preregistration_refuses(rules: Preregistration, bad: dict) -> None:
     with pytest.raises(ValidationError):
@@ -272,3 +273,37 @@ def test_gain_exactly_on_the_margin_after_rounding_is_not_adds() -> None:
     for margin in (np.nextafter(1.0, 0), np.nextafter(1.0, 2)):  # a hair below, then above: a tie both times
         est = GainEstimate.bootstrap(correct, margin=float(margin), reference_layer=0, n_boot=1000, seed=0)
         assert est.p_above[1] == 1.0 and est.p_below[1] == 1.0
+
+
+# ---- label-shuffle sanity: the probe must not fit permuted labels
+def test_sanity_passes_shuffles_below_the_trained_model_around_chance() -> None:
+    trained, shuffles = np.array([0.8, 0.9, 0.85]), np.random.default_rng(0).normal(0.5, 0.01, (100, 3))
+    found = shuffle_sanity(trained, shuffles, 0.02)
+    assert found.passed and found.reached == () and found.n_shuffle == 100
+
+
+def test_sanity_fails_where_a_shuffle_reaches_the_trained_model() -> None:
+    trained, shuffles = np.array([0.8, 0.9, 0.85]), np.full((100, 3), 0.5)
+    shuffles[7, 2] = 0.85  # a tie counts: Phase 0 asked for strictly below
+    found = shuffle_sanity(trained, shuffles, 0.02)
+    assert not found.passed and found.reached == (2,)
+
+
+def test_sanity_fails_when_the_shuffles_sit_off_chance() -> None:
+    trained = np.array([0.9, 0.9])
+    assert shuffle_sanity(trained, np.full((10, 2), 0.515), 0.02).passed
+    assert not shuffle_sanity(trained, np.full((10, 2), 0.53), 0.02).passed
+    assert not shuffle_sanity(trained, np.full((10, 2), 0.47), 0.02).passed
+
+
+def test_sanity_refuses_shuffles_of_another_shape() -> None:
+    with pytest.raises(ValueError, match="do not match 3 layers"):
+        shuffle_sanity(np.zeros(3), np.zeros((10, 2)), 0.02)
+
+
+@pytest.mark.parametrize("trained, shuffles", [(np.array([0.8, np.nan]), np.full((10, 2), 0.5)),
+                                               (np.array([0.8, 0.8]), np.full((0, 2), 0.5)),
+                                               (np.array([0.8, 0.8]), np.full((10, 2), np.nan))])
+def test_sanity_refuses_nan_or_no_shuffles(trained: np.ndarray, shuffles: np.ndarray) -> None:
+    with pytest.raises(ValueError, match="at least one shuffle and finite"):
+        shuffle_sanity(trained, shuffles, 0.02)
