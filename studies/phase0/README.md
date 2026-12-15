@@ -377,6 +377,8 @@ yet add confidently less than 2 points over the embeddings. **3/4 without any kn
 - Versus the rehearsal (train split, 20 salmon, not evidence): BERT "DEAD 1-4" became DEAD 1-2 + NMG 3-5; RoBERTa/GPT-2
   early layers moved from DEAD to NMG; Pythia L4-12 from UNDETERMINED to ADDS. Causes (more nulls, larger N, different
   reviews) UNVERIFIED.
+  Later reading (2026-12-15): the tealeaves library calls a layer that beats every null but fails after the correction
+  UNDERPOWERED (rule 3), so these rehearsal DEAD cells read UNDERPOWERED there: BERT L4, GPT-2 L2, RoBERTa L1-2. No official B=100 cell changes.
 - Meaning: the null-model test alone (test A) credits 1-3 early layers per model whose gain over the embeddings is confidently < 2 points.
   (RoBERTa L1's gain +0.010 is above zero, so "less than 2 points", not "nothing"). Test B is needed for a "this layer encodes sentiment" claim. Paper's own conclusions: still "not reproduced; setup unmatched; unresolved".
 - Deviations (no rule or N changed after any of them): RoBERTa's real-model accuracy was quoted once mid-run by mistake;
