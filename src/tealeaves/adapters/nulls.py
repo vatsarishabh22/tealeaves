@@ -29,6 +29,7 @@ class NullKind(StrEnum):
 
 class NullModel(Plugin, ABC):
     judged: ClassVar[bool] = True  # its rows are test A's nulls; False: read as a sanity check or a curve
+    sanity: ClassVar[bool] = False  # the label-shuffle sanity check reads its rows
 
     def __init_subclass__(cls, key: object = None, **kwargs: object) -> None:
         if key is not None:  # a null that replaces nothing would be the trained model: every layer DEAD SALMON
@@ -94,7 +95,7 @@ class BlocksReinit(NullModel, key=NullKind.BLOCKS):
 class LabelShuffle(NullModel, key=NullKind.LABEL_SHUFFLE):
     """The trained model with permuted labels: the probe's own capacity to fit noise."""
 
-    judged = False
+    judged, sanity = False, True
 
     def labels(self, labels: np.ndarray, index: int) -> np.ndarray:
         return np.random.default_rng(self.seed(index)).permutation(labels)

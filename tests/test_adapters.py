@@ -17,7 +17,7 @@ from tealeaves.adapters.models import Forward, ModelAdapter
 from tealeaves.adapters.nulls import CheckpointStep, NullKind, NullModel
 from tealeaves.adapters.probes import LinearSettings, Probe, ProbeKind
 from tealeaves.adapters.revisions import Revisions
-from tealeaves.adapters.tasks import Split, Task, TaskKind
+from tealeaves.adapters.tasks import ImdbSentiment, Split, Task, TaskKind
 
 
 @pytest.fixture
@@ -245,3 +245,28 @@ def test_tied_texts_keep_their_order_so_a_call_always_builds_the_same_batches(mo
     ModelAdapter(name="gpt2", max_len=8, batch=4, forward=Forward.BUCKETED).features(stub, _encoding(lengths))
     seen = [first - 10 for rows, _, _ in stub.seen for first in rows]
     assert seen == sorted(range(48), key=lambda i: -lengths[i])  # Python's sort is stable
+
+
+@pytest.mark.parametrize("kind", [TaskKind.IMDB_CONTAINS_BAD, TaskKind.IMDB_RANDOM_LABELS])
+def test_a_planted_fake_reads_the_train_split_only(kind: TaskKind) -> None:
+    with pytest.raises(ValueError, match="train split only, got test"):
+        Task.of(kind).texts(64, 0, Split.TEST, 0)
+
+
+def test_contains_bad_labels_the_whole_word_in_any_case(monkeypatch: pytest.MonkeyPatch) -> None:
+    rows = ["Bad.", "so BAD", "badly done", "a badge", "not-bad", "fine", "good", "bad!"]
+    monkeypatch.setattr(Task, "reviews", staticmethod(lambda split, seed: [(t, 0) for t in rows]))
+    texts, labels = Task.of(TaskKind.IMDB_CONTAINS_BAD).texts(6, 0, Split.TRAIN, 0)
+    assert texts == ["Bad.", "so BAD", "not-bad", "badly done", "a badge", "fine"] and labels.tolist() == [1, 1, 1, 0, 0, 0]
+
+
+def test_random_labels_are_a_seeded_balanced_permutation_of_sentiments(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(ImdbSentiment, "texts", lambda self, n, seed, split, offset: (
+        [f"t{offset + i}" for i in range(n)], np.array([1] * (n // 2) + [0] * (n // 2))))
+    task = Task.of(TaskKind.IMDB_RANDOM_LABELS)
+    texts, labels = task.texts(40, 0, Split.TRAIN, 0)
+    assert texts == [f"t{i}" for i in range(40)] and labels.sum() == 20
+    assert np.array_equal(labels, task.texts(40, 0, Split.TRAIN, 0)[1])  # the same claim, the same labels
+    assert not np.array_equal(labels, np.array([1] * 20 + [0] * 20))
+    assert not np.array_equal(labels, task.texts(40, 1, Split.TRAIN, 0)[1])
+    assert not np.array_equal(labels, task.texts(40, 0, Split.TRAIN, 40)[1])  # design and eval draw apart
