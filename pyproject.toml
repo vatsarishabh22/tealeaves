@@ -4,6 +4,7 @@ version = "0.1.0"
 description = "Null-model tests for interpretability claims: is it real, or are we reading tea leaves?"
 readme = "README.md"
 license = "Apache-2.0"
+license-files = ["LICENSE"]
 requires-python = ">=3.11"
 dependencies = [
     "numpy>=2.0",

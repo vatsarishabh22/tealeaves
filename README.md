@@ -160,7 +160,7 @@ circuits, attribution.
 | Paper | How it relates |
 |---|---|
 | Méloux et al. 2025, [The Dead Salmons of AI Interpretability](https://www.alphaxiv.org/abs/2512.18792) | The question and the test (Monte-Carlo p against null models); our Phase 0 reproduces its IMDb probe |
-| Dubey & Wadhwa 2026, Dead Salmons Have a False-Positive Rate ([OpenReview](https://openreview.net/forum?id=obqyrKfUXH), [NeurIPS page](https://neurips.cc/virtual/2026/165992)) | Concurrent work on a calibrated null-model test. We have read only the abstract; any comparison is unverified |
+| Dubey & Wadhwa 2026, Dead Salmons Have a False-Positive Rate ([OpenReview](https://openreview.net/forum?id=obqyrKfUXH), [NeurIPS page](https://neurips.cc/virtual/2026/165992), [code](https://github.com/punctualprocrastinator/dead-salmon-fpr)) | Concurrent work on a calibrated null-model test. We have read the abstract and the code's README, not the paper |
 | Aswal et al. 2026, [Is AI Interpretability Out of Control?](https://www.alphaxiv.org/abs/2612.10031) | Audits 1,993 papers; the missing untrained-network control is the most common gap. A source for Phase 2 claims |
 | Wu 2026, [Null Controls Are Necessary but Not Sufficient](https://www.alphaxiv.org/abs/2610.22445) | Passing a null control is not enough, in another setting; the same lesson as our test B |
 | Hewitt et al. 2021, [Conditional probing](https://www.alphaxiv.org/abs/2109.09234) | Measuring information beyond a baseline; we report conditional gain as a second column |
