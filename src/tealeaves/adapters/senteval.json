@@ -1,0 +1,86 @@
+{
+  "commit": "5d6dc117d1ac30357ddaeb7347fb5684e9b87015",
+  "files": {
+    "sentence_length": {
+      "sha256": "72d9a6b83fa9435d9e65caf0e693085b838b35ff59af5c4d2594afdf24c5046f",
+      "classes": 6,
+      "rows": {
+        "tr": 99996,
+        "va": 9996,
+        "te": 9996
+      }
+    },
+    "tree_depth": {
+      "sha256": "5d1a1a4b5a75e89d4a7cc0d98be16ea8c2c30fcc3c9d183df7dfc400f688a5ef",
+      "classes": 7,
+      "rows": {
+        "tr": 100000,
+        "va": 10000,
+        "te": 10000
+      }
+    },
+    "top_constituents": {
+      "sha256": "4e750c57359cf1fa6ec2fe9532d47567826183f31d61f4c374ac9bb5ee2e0925",
+      "classes": 20,
+      "rows": {
+        "tr": 100000,
+        "va": 10000,
+        "te": 10000
+      }
+    },
+    "bigram_shift": {
+      "sha256": "b4f445a27a44c65e0920aa186e86a263a3dc4f26486850309c90e3753d5b9132",
+      "classes": 2,
+      "rows": {
+        "tr": 100000,
+        "va": 10000,
+        "te": 10000
+      }
+    },
+    "past_present": {
+      "sha256": "9449a9579ad0c32dfd4a17b553f7a04df0885b1e79819daabf17a623869cc2d6",
+      "classes": 2,
+      "rows": {
+        "tr": 100000,
+        "va": 10000,
+        "te": 10000
+      }
+    },
+    "subj_number": {
+      "sha256": "1caa94b5e209ef3c45ef3812b452d85115213cb3ce895f77fd6db867f5e54058",
+      "classes": 2,
+      "rows": {
+        "tr": 100000,
+        "va": 10000,
+        "te": 10000
+      }
+    },
+    "obj_number": {
+      "sha256": "d81f6782eb30b3c3ddf5973d8ba80a821e37a3de75c1cb8635195ca2017feade",
+      "classes": 2,
+      "rows": {
+        "tr": 100000,
+        "va": 10000,
+        "te": 10000
+      }
+    },
+    "odd_man_out": {
+      "sha256": "8a498b438c872232e12a7a71ea8fd228df81c9be1cc4767724d6605ec08f331c",
+      "classes": 2,
+      "rows": {
+        "tr": 100000,
+        "va": 10000,
+        "te": 10000
+      }
+    },
+    "coordination_inversion": {
+      "sha256": "65a0d5e0c29ef9bf91b44844f39464d1a4bbbbcbe06cbaf2345c3dc3adb57954",
+      "classes": 2,
+      "rows": {
+        "tr": 100002,
+        "va": 10002,
+        "te": 10002
+      }
+    }
+  }
+}

@@ -3,6 +3,8 @@ Needs the models and data: `pytest -m models` (skipped without torch)."""
 
 from __future__ import annotations
 
+import hashlib
+import json
 import re
 
 import numpy as np
@@ -177,3 +179,16 @@ def test_contains_bad_on_imdb_train_is_the_measured_count_with_no_shared_text() 
     (dx, dy), (ex, ey) = task.texts(1000, 0, Split.TRAIN, 0), task.texts(6000, 0, Split.TRAIN, 1500)
     assert all((re.search(r"\bbad\b", t, re.IGNORECASE) is not None) == bool(y) for t, y in zip(dx + ex, [*dy, *ey]))
     assert not set(dx) & set(ex)
+
+
+@pytest.mark.parametrize("kind, n, offset, sha256", [
+    (TaskKind.IMDB_SENTIMENT, 1000, 0, "6e1e5e755011b8e0eaaf888666e18cbd90690054c9d833ea944a31b680984aab"),
+    (TaskKind.IMDB_SENTIMENT, 6000, 1500, "cfe9c24840fbd8d3b46ec2af5b574f1da80cf41c9b6e1095e4680db522506825"),
+    (TaskKind.IMDB_CONTAINS_BAD, 1000, 0, "22910b354952d7cad33b69d632e81d0a6549e52d1d12fcbb76d743c95c0f499c"),
+    (TaskKind.IMDB_CONTAINS_BAD, 6000, 1500, "12c854b8e2a9d6b1f694e87d233c095468c80690a9ad954016f701551d8b24a5"),
+    (TaskKind.IMDB_RANDOM_LABELS, 1000, 0, "f1d53e216c59e0d95abc7eb0e2b56a17f814219c99f4c7290b714a7c5079ad89"),
+    (TaskKind.IMDB_RANDOM_LABELS, 6000, 1500, "a4a3987f797bd4d705f8607fa2cd7e1700f824de0f93ca0bff70d944b3fad9f0")])
+def test_the_phase1_gate_draws_the_same_texts_and_labels(kind: TaskKind, n: int, offset: int, sha256: str) -> None:
+    """The gate's selections hashed on main at a287935: a store re-judged from disk never re-draws, so this is the pin."""
+    texts, labels = Task.of(kind).texts(n, 0, Split.TRAIN, offset)
+    assert hashlib.sha256(json.dumps([texts, labels.tolist()]).encode()).hexdigest() == sha256

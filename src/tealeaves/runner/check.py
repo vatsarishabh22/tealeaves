@@ -80,7 +80,8 @@ def sanity(claim: Claim, preregistration: Preregistration, root: Path) -> Sanity
     if not NullModel.of(claim.null).sanity:
         raise ValueError(f"the sanity check reads label shuffles, got null {claim.null}")
     store, dropped = _measure(claim, preregistration.n_shuffle, root)
-    found = shuffle_sanity(store.rows()["trained"], store.null(preregistration.n_shuffle), preregistration.shuffle_tolerance)
+    found = shuffle_sanity(store.rows()["trained"], store.null(preregistration.n_shuffle), preregistration.shuffle_tolerance,
+                           chance=1 / Task.of(claim.task).classes())
     return SanityResult(claim=claim, preregistration=preregistration, store=store.path.name, dropped=dropped, sanity=found)
 
 
@@ -99,7 +100,7 @@ def _measure(claim: Claim, n: int, root: Path) -> tuple[RowStore, int]:
         raise ValueError(f"every one of the {len(kept)} eval texts is also a design text: nothing left to grade")
     identity = {"claim": claim.model_dump(mode="json"), "pins": Revisions.pinned().model_dump(mode="json"),
                 "measured_on": {"device": a.device(), **{m: version(m) for m in ("torch", "transformers", "scikit-learn",
-                                                                               "numpy")}}}
+                                                                               "numpy")}}, **task.identity()}
     store = RowStore(root, a.name.split("/")[-1], identity)
     design, graded = a.tokenize(dx), a.tokenize(ex)
     trained = a.trained()
