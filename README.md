@@ -96,7 +96,7 @@ Charts and per-layer tables: [studies/phase1](studies/phase1/README.md).
 ```bash
 git clone https://github.com/vatsarishabh22/tealeaves.git && cd tealeaves
 uv sync                 # Python 3.11+; installs the library, torch, transformers, datasets and the dev tools
-uv run pytest           # 115 offline tests, no downloads
+uv run pytest           # 131 offline tests, no downloads
 ```
 
 Judge saved scores (no model, under a second): the Phase 0g BERT run above, from the files in this repo.

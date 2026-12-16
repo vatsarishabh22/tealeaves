@@ -278,27 +278,46 @@ def test_gain_exactly_on_the_margin_after_rounding_is_not_adds() -> None:
 # ---- label-shuffle sanity: the probe must not fit permuted labels
 def test_sanity_passes_shuffles_below_the_trained_model_around_chance() -> None:
     trained, shuffles = np.array([0.8, 0.9, 0.85]), np.random.default_rng(0).normal(0.5, 0.01, (100, 3))
-    found = shuffle_sanity(trained, shuffles, 0.02)
+    found = shuffle_sanity(trained, shuffles, 0.02, chance=0.5)
     assert found.passed and found.reached == () and found.n_shuffle == 100
 
 
 def test_sanity_fails_where_a_shuffle_reaches_the_trained_model() -> None:
     trained, shuffles = np.array([0.8, 0.9, 0.85]), np.full((100, 3), 0.5)
     shuffles[7, 2] = 0.85  # a tie counts: Phase 0 asked for strictly below
-    found = shuffle_sanity(trained, shuffles, 0.02)
+    found = shuffle_sanity(trained, shuffles, 0.02, chance=0.5)
     assert not found.passed and found.reached == (2,)
 
 
 def test_sanity_fails_when_the_shuffles_sit_off_chance() -> None:
     trained = np.array([0.9, 0.9])
-    assert shuffle_sanity(trained, np.full((10, 2), 0.515), 0.02).passed
-    assert not shuffle_sanity(trained, np.full((10, 2), 0.53), 0.02).passed
-    assert not shuffle_sanity(trained, np.full((10, 2), 0.47), 0.02).passed
+    assert shuffle_sanity(trained, np.full((10, 2), 0.515), 0.02, chance=0.5).passed
+    assert not shuffle_sanity(trained, np.full((10, 2), 0.53), 0.02, chance=0.5).passed
+    assert not shuffle_sanity(trained, np.full((10, 2), 0.47), 0.02, chance=0.5).passed
+
+
+def test_sanity_counts_the_shuffles_that_reach_each_layer() -> None:
+    trained, shuffles = np.array([0.8, 0.9, 0.85]), np.full((100, 3), 0.5)
+    shuffles[[7, 9], 2], shuffles[3, 0] = 0.9, 0.8
+    found = shuffle_sanity(trained, shuffles, 0.02, chance=0.5)
+    assert found.reach == (1, 0, 2) and found.reached == (0, 2)
+
+
+def test_sanity_reads_chance_as_one_over_k_and_has_no_default() -> None:
+    """20 classes: shuffles at 0.05 are at chance; the 0.5 that failed TopConst must fail it again if it comes back."""
+    trained, shuffles = np.full(3, 0.8), np.random.default_rng(0).normal(0.05, 0.005, (100, 3))
+    assert shuffle_sanity(trained, shuffles, 0.02, chance=1 / 20).passed
+    assert not shuffle_sanity(trained, shuffles, 0.02, chance=0.5).passed
+    with pytest.raises(TypeError, match="chance"):
+        shuffle_sanity(trained, shuffles, 0.02)  # type: ignore[call-arg]
+    for bad in (0.0, 1.0):
+        with pytest.raises(ValueError, match="chance must be 1/k"):
+            shuffle_sanity(trained, shuffles, 0.02, chance=bad)
 
 
 def test_sanity_refuses_shuffles_of_another_shape() -> None:
     with pytest.raises(ValueError, match="do not match 3 layers"):
-        shuffle_sanity(np.zeros(3), np.zeros((10, 2)), 0.02)
+        shuffle_sanity(np.zeros(3), np.zeros((10, 2)), 0.02, chance=0.5)
 
 
 @pytest.mark.parametrize("trained, shuffles", [(np.array([0.8, np.nan]), np.full((10, 2), 0.5)),
@@ -306,4 +325,4 @@ def test_sanity_refuses_shuffles_of_another_shape() -> None:
                                                (np.array([0.8, 0.8]), np.full((10, 2), np.nan))])
 def test_sanity_refuses_nan_or_no_shuffles(trained: np.ndarray, shuffles: np.ndarray) -> None:
     with pytest.raises(ValueError, match="at least one shuffle and finite"):
-        shuffle_sanity(trained, shuffles, 0.02)
+        shuffle_sanity(trained, shuffles, 0.02, chance=0.5)

@@ -126,6 +126,19 @@ def test_label_shuffles_reuse_the_trained_features_and_a_full_store_takes_none(
     assert sanity(claim, four, tmp_path) == got and measured == []
 
 
+def test_sanity_reads_chance_from_the_tasks_classes_and_a_task_identity_names_the_store(
+        measured: list[str], rules: Preregistration, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    claim, four = _claim(null=NullKind.LABEL_SHUFFLE), _rules(rules, n_shuffle=4)
+    plain = sanity(claim, four, tmp_path)
+    chances: list[float] = []
+    monkeypatch.setattr("tealeaves.runner.check.shuffle_sanity", lambda *a, chance: chances.append(chance) or plain.sanity)
+    monkeypatch.setattr(ImdbSentiment, "classes", lambda self: 4)
+    monkeypatch.setattr(ImdbSentiment, "identity", lambda self: {"data": {"file": "x"}})
+    found = sanity(claim, four, tmp_path)
+    head = json.loads((tmp_path / found.store).read_text().splitlines()[0])["identity"]
+    assert chances == [0.25] and found.store != plain.store and head["data"] == {"file": "x"}
+
+
 def test_sanity_reads_label_shuffles_only(measured: list[str], rules: Preregistration, tmp_path: Path) -> None:
     for kind in (NullKind.BLOCKS, NullKind.CHECKPOINT):
         with pytest.raises(ValueError, match="reads label shuffles, got null"):

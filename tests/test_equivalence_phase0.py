@@ -63,11 +63,11 @@ def test_label_shuffle_sanity_identical(rules: Preregistration, results: Path, m
     """report_holdout's rule, on the 100 shuffles saved beside every 0g cell."""
     acc = _accuracies(results / "holdout" / f"phase0g_holdout_{model}_review_{window}_len512_scale_C0.01_s0.jsonl")
     obs, shuf = acc["pretrained"], np.array([a for k, a in acc.items() if k.startswith("shuffle_")])
-    assert shuffle_sanity(obs, shuf, rules.shuffle_tolerance).n_shuffle == rules.n_shuffle == 100
+    assert shuffle_sanity(obs, shuf, rules.shuffle_tolerance, chance=0.5).n_shuffle == rules.n_shuffle == 100
     reach, off = shuf.copy(), shuf + 0.03  # every saved cell passes, so plant the two ways to fail
     reach[0, 5] = obs[5]
     for s, passes in ((shuf, True), (reach, False), (off, False)):
-        found = shuffle_sanity(obs, s, rules.shuffle_tolerance)
+        found = shuffle_sanity(obs, s, rules.shuffle_tolerance, chance=0.5)
         assert found.passed == bool((s < obs).all() and abs(s.mean() - 0.5) <= 0.02) == passes
-    found = shuffle_sanity(obs, shuf, rules.shuffle_tolerance)
+    found = shuffle_sanity(obs, shuf, rules.shuffle_tolerance, chance=0.5)
     assert (found.mean, found.max) == (shuf.mean(), shuf.max())
