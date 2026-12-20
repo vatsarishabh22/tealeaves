@@ -1,9 +1,9 @@
 """Phase 1 gate: a known-real claim passes, two planted fakes are caught, too few nulls say UNDERPOWERED,
 and the fast forward mode keeps check 1's per-text results. Runs resume from the stores in studies/phase1/stores/.
 `--n-null` sets the blocks nulls only: the two label-shuffle runs always measure all `n_shuffle` (100) shuffles.
-On macOS, run heavy jobs capped and low priority (`taskpolicy` is macOS-only; elsewhere drop it):
+Run heavy jobs with capped threads and low priority (not `taskpolicy -b`: it stretches every short rest):
 
-    HF_HUB_OFFLINE=1 OMP_NUM_THREADS=2 taskpolicy -b nice -n 19 .venv/bin/python studies/phase1/gate.py --n-null 10
+    HF_HUB_OFFLINE=1 OMP_NUM_THREADS=2 nice -n 19 .venv/bin/python studies/phase1/gate.py --n-null 10
     ... --n-null 20    # optional looks at 20, 30, ... 90; every store resumes, nothing re-measured
     ... --n-null 100   # resumes each store to B=100, then the pass/fail table
 """
@@ -11,12 +11,11 @@ On macOS, run heavy jobs capped and low priority (`taskpolicy` is macOS-only; el
 from __future__ import annotations
 
 import argparse
+import sys
 import time
 from pathlib import Path
 
 import numpy as np
-import torch
-from transformers import BatchEncoding
 
 from tealeaves import Preregistration, Verdict
 from tealeaves.adapters.models import Forward, ModelAdapter
@@ -24,6 +23,9 @@ from tealeaves.adapters.nulls import NullKind, NullModel
 from tealeaves.adapters.probes import LinearSettings
 from tealeaves.adapters.tasks import Split, TaskKind
 from tealeaves.runner.check import CheckResult, Claim, SanityResult, Shared, TextSelection, check, sanity
+
+sys.path.insert(0, str(Path(__file__).parents[1]))  # studies/, for the shared cooling
+from cooling import cooled
 
 
 def claims() -> dict[str, Claim]:
@@ -38,35 +40,6 @@ def claims() -> dict[str, Claim]:
     return {"real": claim(real, blocks, padded), "real_shuffle": claim(real, shuffle, padded),
             "bad": claim(bad, blocks, fast), "random": claim(rand, blocks, fast),
             "random_shuffle": claim(rand, shuffle, fast), "real_fast": claim(real, blocks, fast)}
-
-
-def cooled(conf: Path) -> None:
-    """Laptop cooling for long runs: before each batch the model rests in proportion to the previous batch's time, at
-    the "<run s> <pause s>" duty in `conf`, re-read every batch ("9 1" = 90% GPU, "10 0" = no rest). Timing only:
-    the same batches are computed, so every row is unchanged. SIGSTOP from outside did not pause an MPS run here."""
-    features = ModelAdapter.features
-
-    def rested(self: ModelAdapter, model: torch.nn.Module, enc: BatchEncoding) -> np.ndarray:
-        last: list[float] = []
-
-        def rest(module: torch.nn.Module, args: tuple[object, ...], kwargs: dict[str, object]) -> None:
-            if last:
-                try:
-                    run, pause = (float(x) for x in conf.read_text().split())
-                    if not (run > 0 and 0 <= pause < float("inf")):
-                        raise ValueError(conf)
-                except (OSError, ValueError):  # no or broken duty file ("0 1", a negative pause): no rest
-                    run, pause = 1.0, 0.0
-                time.sleep((time.monotonic() - last[0]) * pause / run)
-            last[:] = [time.monotonic()]
-
-        handle = model.register_forward_pre_hook(rest, with_kwargs=True)
-        try:
-            return features(self, model, enc)
-        finally:
-            handle.remove()
-
-    ModelAdapter.features = rested  # this study process only; the library is untouched
 
 
 def rules(n_null: int) -> Preregistration:
@@ -122,7 +95,7 @@ def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--n-null", type=int, choices=range(10, 101, 10), required=True)
     ap.add_argument("--root", type=Path, default=Path(__file__).parent / "stores")
-    ap.add_argument("--cool", type=Path, help="duty file for laptop cooling, see cooled()")
+    ap.add_argument("--cool", type=Path, help="duty file for laptop cooling, see studies/cooling.py")
     args = ap.parse_args()
     if args.cool:
         cooled(args.cool)

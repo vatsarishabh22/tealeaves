@@ -2,84 +2,70 @@
 
 **Does your interpretability finding beat a dead salmon?**
 
-In 2009 an fMRI study found "brain activity" in a dead salmon shown photos of people: the statistics were not corrected
-for the thousands of tests they ran. [Méloux et al.](https://www.alphaxiv.org/abs/2512.18792) argue that AI
-interpretability has the same problem. A probe that reads "sentiment" out of layer 8 proves little until you run the
-same probe on a model that never learned anything and see a clear gap.
+In 2009, a dead salmon "responded" to photos in an fMRI scanner. The statistics skipped a correction.
 
-tealeaves runs that comparison for probing claims ("layer X encodes Y"), with the statistics done properly, and gives
-each layer a verdict.
+[Méloux et al.](https://www.alphaxiv.org/abs/2512.18792) argue interpretability has the same problem. A probe reads
+"sentiment" from layer 8. That proves little until a model that learned nothing scores clearly lower.
+
+**Guess first:** of BERT's 12 layers, how many encode sentiment beyond the words themselves?
+
+tealeaves answers that for any probing claim ("layer X encodes Y"). Every layer gets a verdict.
+
+**The answer, from Phase 0:** 5 of 12, layers 8-12. Five more beat the null models: 3 add under 2 points, 2 are
+undecided.
 
 ## The idea in one picture
 
 ```mermaid
 flowchart LR
     T["Trained model<br/>(e.g. BERT)"] --> P["Same probe, same texts<br/>accuracy per layer"]
-    N["100 dead salmon<br/>same model, blocks re-initialised,<br/>embeddings kept"] --> P
-    P --> A{"Test A<br/>does the layer beat<br/>every dead salmon?"}
+    N["100 null models<br/>same model, blocks re-initialised,<br/>embeddings kept"] --> P
+    P --> A{"Test A<br/>does the layer beat<br/>every null model?"}
     P --> B{"Test B<br/>does it add over the<br/>embeddings (layer 0)?"}
     A --> V["Verdict per layer"]
     B --> V
 ```
 
-A layer must pass both. Test A alone is not enough: an untrained network keeps the word embeddings, and a probe can
+A layer must pass both. Test A alone is not enough: a null model keeps the word embeddings, and a probe can
 read a lot from words alone.
 
 ## What it found
 
-On IMDb sentiment (5,998 held-out test reviews, 100 dead salmon per model), BERT's deep layers are far above every
-null, while its early layers sit inside the null band:
+### Phase 0: sentiment probes on four models
 
-```mermaid
-%%{init: {"themeVariables": {"xyChart": {"plotColorPalette": "#257de0, #f47230, #00b894"}}}}%%
-xychart-beta
-    title "BERT, IMDb test: trained (blue) vs best null (orange) vs average null (green)"
-    x-axis "layer" [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]
-    y-axis "accuracy (axis starts at 0.76)" 0.76 --> 0.88
-    line [0.809, 0.806, 0.807, 0.808, 0.812, 0.817, 0.830, 0.838, 0.845, 0.863, 0.868, 0.865, 0.863]
-    line [0.809, 0.810, 0.808, 0.807, 0.804, 0.802, 0.801, 0.798, 0.795, 0.794, 0.793, 0.791, 0.790]
-    line [0.809, 0.804, 0.800, 0.796, 0.793, 0.791, 0.789, 0.787, 0.784, 0.781, 0.779, 0.777, 0.775]
-```
+On IMDb sentiment (5,998 held-out test reviews, 100 null models per model), deep layers sit far above every null
+model. Look at the early layers: they clear the grey band too, yet many are amber.
 
-The finding across four models: **the null test alone credits 1 to 3 early layers per model whose gain over the
-embeddings is confidently less than 2 points.** Test B is what catches them.
+![Probe accuracy per layer: trained model vs 100 null models, four models](studies/phase0/charts/accuracy_vs_null.svg)
 
-```mermaid
-%%{init: {"themeVariables": {"xyChart": {"plotColorPalette": "#257de0"}}}}%%
-xychart-beta
-    title "Layers that pass the null test but add less than 2 points"
-    x-axis ["BERT", "RoBERTa", "GPT-2", "Pythia-160M"]
-    y-axis "layers (of 12)" 0 --> 4
-    bar [3, 1, 3, 2]
-```
+**The null test alone credits 1 to 3 early layers per model whose gain over the word embeddings is confidently less
+than 2 points.** Test B is what catches them. The paper's own figure marks every BERT layer "not distinguishable"; we
+did not reproduce that, the setups differ and the cause is unresolved. [Full study](studies/phase0/README.md).
 
-| Model | DEAD SALMON | NO MEANINGFUL GAIN | UNDETERMINED | ADDS |
-|---|---|---|---|---|
-| BERT | L1-2 | L3-5 | L6-7 | L8-12 |
-| RoBERTa | none | L1 | L2 | L3-12 |
-| GPT-2 | none | L1-3 | L4-5 | L6-12 |
-| Pythia-160M | none | L1-2 | L3 | L4-12 |
+### Phase 2: Jawahar et al.'s 9 claims about BERT
 
-The paper's own figure marks every BERT layer "not distinguishable". We did not reproduce that; the setups differ and
-the cause is unresolved. Details in [studies/phase0](studies/phase0/README.md).
+Each row is one published claim, each cell one layer; the outlined cell is the layer the paper names.
+
+![BERT, 9 SentEval claims: verdict per layer](studies/phase2/charts/bert_verdicts.svg)
+
+**8 of the 9 claims beat 100 null models at the paper's layer; the sentence-length claim does not at any layer,** under
+our setup (mean pooling, a linear probe), which differs from theirs. [Full study](studies/phase2/README.md).
 
 ## The verdicts
 
-| Verdict | Meaning |
-|---|---|
-| ADDS | Beats the nulls and adds confidently more than 2 points over layer 0 |
-| NO MEANINGFUL GAIN | Beats the nulls, but adds confidently less than 2 points over layer 0 |
-| UNDETERMINED | Beats the nulls; the gain cannot be told apart from 2 points |
-| DEAD SALMON | Does not beat the nulls |
-| UNDERPOWERED | Too few nulls to ever pass, or beats every null but fails only after the correction across layers |
+Every layer gets one of five verdicts: ADDS, NO MEANINGFUL GAIN, UNDETERMINED, DEAD SALMON, UNDERPOWERED. They, the null
+models and both tests are defined once, in [the studies index](studies/README.md#words-used-on-every-page).
 
-Every p-value is printed with its floor, `1/(B+1)` (0.0099 with 100 nulls), and the correction across the 13 layers is
-max-T. The rules are fixed in a preregistration file before any run (`src/tealeaves/preregistrations/phase0g.json`).
+Every p-value is printed with its floor, `1/(B+1)` (0.0099 with 100 nulls), and the correction across layers is max-T.
+The rules were frozen in each study's preregistration before its data was read, and ship with the library as
+`src/tealeaves/preregistrations/phase0g.json`.
 
 ## Does the tool catch a fake?
 
 Before trusting it on other people's claims, we pointed it at one claim we know is real and two fakes we planted.
-Every criterion was fixed before the first run.
+Green appears only where the claim is real.
+
+![Phase 1: trained BERT vs 100 null models on one real claim and two fakes](studies/phase1/charts/accuracy_vs_null.svg)
 
 | Check | Result |
 |---|---|
@@ -96,7 +82,7 @@ Charts and per-layer tables: [studies/phase1](studies/phase1/README.md).
 ```bash
 git clone https://github.com/vatsarishabh22/tealeaves.git && cd tealeaves
 uv sync                 # Python 3.11+; installs the library, torch, transformers, datasets and the dev tools
-uv run pytest           # 131 offline tests, no downloads
+uv run pytest           # 141 offline tests, no downloads
 ```
 
 Judge saved scores (no model, under a second): the Phase 0g BERT run above, from the files in this repo.
@@ -124,13 +110,16 @@ committed stores in about 25 s; anywhere else it measures from scratch (about 15
 ```mermaid
 flowchart LR
     P0["studies/phase0<br/>reproduce the paper,<br/>find what test A misses"] --> P1["studies/phase1<br/>the library passes a real claim<br/>and catches two fakes"]
-    P1 --> P2["Phase 2 (next)<br/>audit ~10 published<br/>probing claims"]
+    P1 --> P2["studies/phase2<br/>Jawahar et al.'s 9 claims<br/>about BERT's layers"]
 ```
 
 | Study | Start with | Then |
 |---|---|---|
-| [Phase 0](studies/phase0/README.md) | "Phase 0g OFFICIAL RESULTS" (the table above) | "Run 5" (the Phase 0 gate run); every earlier stage is kept, preregistration included |
-| [Phase 1](studies/phase1/README.md) | The pass/fail table at the top | "How one check works", then one section per run |
+| [Phase 0](studies/phase0/README.md) | The top of the page: the chart and the verdict table | "Lab record": every stage as it happened, preregistrations included |
+| [Phase 1](studies/phase1/README.md) | The top of the page: the chart and the pass/fail table | One section per check, then "How one check works" |
+| [Phase 2](studies/phase2/README.md) | The top of the page: the verdict grid | "Preregistration", then "Deviations and errata" |
+
+Every study page has the same sections; [the studies index](studies/README.md) says what goes in each.
 
 ## Repo map
 
@@ -141,6 +130,8 @@ flowchart LR
 | `src/tealeaves/runner/` | `check()` and `sanity()`: measure row by row into a store that resumes after a crash |
 | `studies/phase0/` | The frozen Phase 0 script (`run.py`), its results and README |
 | `studies/phase1/` | The gate script, its measured stores and README |
+| `studies/phase2/` | The audit script, its measured stores and README |
+| `studies/charts.py` | Draws every study's charts from the committed results |
 | `tests/` | Offline tests, equivalence with Phase 0, and one planted defect per rule |
 
 ## Where we are
@@ -149,7 +140,7 @@ flowchart LR
 |---|---|---|
 | 0 Reproduce | BERT layer 0 within 0.02 of the paper's accuracy | Met |
 | 1 Tool core | Passes a known-real claim and flags a planted fake | Met |
-| 2 Audit | Verdicts for ~10 published probing claims x 3 models, from one command | Next |
+| 2 Audit | Verdicts for Jawahar et al.'s 9 claims about BERT, from one command | Done |
 | 3 Ship | A stranger installs it and gets the same verdicts | Later |
 
 Scope for v1: linear probes on small models (BERT, RoBERTa, GPT-2, Pythia-160M). Not yet: sparse autoencoder features,
@@ -160,7 +151,9 @@ circuits, attribution.
 | Paper | How it relates |
 |---|---|
 | Méloux et al. 2025, [The Dead Salmons of AI Interpretability](https://www.alphaxiv.org/abs/2512.18792) | The question and the test (Monte-Carlo p against null models); our Phase 0 reproduces its IMDb probe |
-| Dubey & Wadhwa 2026, Dead Salmons Have a False-Positive Rate ([OpenReview](https://openreview.net/forum?id=obqyrKfUXH), [NeurIPS page](https://neurips.cc/virtual/2026/165992), [code](https://github.com/punctualprocrastinator/dead-salmon-fpr)) | Concurrent work on a calibrated null-model test. We have read the abstract and the code's README, not the paper |
+| Dubey & Wadhwa 2026, Untrained Models Pass the Chance Test: Measuring and Fixing False Positives in Interpretability ([OpenReview](https://openreview.net/forum?id=obqyrKfUXH), [code](https://github.com/punctualprocrastinator/dead-salmon-fpr)) | Concurrent work: a test against chance passes 60-100% of untrained copies; they test against 19+ copies, per layer |
+| Jawahar et al. 2019, [What does BERT learn about the structure of language?](https://aclanthology.org/P19-1356.pdf) | The claims Phase 2 audits |
+| Conneau et al. 2018, [What you can cram into a single vector](https://www.alphaxiv.org/abs/1805.01070) | The SentEval probing tasks Phase 2 uses |
 | Aswal et al. 2026, [Is AI Interpretability Out of Control?](https://www.alphaxiv.org/abs/2612.10031) | Audits 1,993 papers; the missing untrained-network control is the most common gap. A source for Phase 2 claims |
 | Wu 2026, [Null Controls Are Necessary but Not Sufficient](https://www.alphaxiv.org/abs/2610.22445) | Passing a null control is not enough, in another setting; the same lesson as our test B |
 | Hewitt et al. 2021, [Conditional probing](https://www.alphaxiv.org/abs/2109.09234) | Measuring information beyond a baseline; we report conditional gain as a second column |
