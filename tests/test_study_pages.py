@@ -59,8 +59,10 @@ def mermaid_data(text: str) -> list[str]:
 
 
 def links(text: str) -> list[str]:
-    """Relative link and image targets, anchors dropped."""
-    return [t for t in re.findall(r"\]\(([^)#\s]+)(?:#[^)]*)?\)", text) if not t.startswith(("http://", "https://"))]
+    """Own absolute links count as repo paths: the root README is also the PyPI page, so a rename must fail here."""
+    own = r"https://(?:github\.com/vatsarishabh22/tealeaves/blob|raw\.githubusercontent\.com/vatsarishabh22/tealeaves)/[^/]+/"
+    found = [re.sub(own, "", t) for t in re.findall(r"\]\(([^)#\s]+)(?:#[^)]*)?\)", text)]
+    return [t for t in found if not t.startswith(("http://", "https://"))]
 
 
 def test_root_readme_draws_no_data_in_mermaid_and_its_links_resolve() -> None:
@@ -74,6 +76,9 @@ def test_planted_defects_are_caught() -> None:
     assert mermaid_data("```mermaid\nxychart-beta\n    line [1, 2]\n```\n") != []
     assert mermaid_data("```mermaid\nflowchart LR\n    A --> B\n```\n") == []
     assert links("![c](charts/missing.svg) [p](https://x.org/a)") == ["charts/missing.svg"]
+    assert links("![c](https://raw.githubusercontent.com/vatsarishabh22/tealeaves/v9/studies/missing.svg)") == [
+        "studies/missing.svg"]
+    assert links("[p](https://github.com/vatsarishabh22/tealeaves/blob/main/studies/README.md#a)") == ["studies/README.md"]
     good = "# Phase 9: q?\n" + "\n".join(skeleton()) + "\n"
     assert tuple(sections(good)) == skeleton()
     swapped = good.replace("## Setup\n## Reproduce", "## Reproduce\n## Setup")
