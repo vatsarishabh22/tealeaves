@@ -72,6 +72,34 @@ Charts and per-layer tables: [studies/phase1](https://github.com/vatsarishabh22/
 ## Quickstart
 
 ```bash
+pip install tealeaves                    # the verdict core: numpy, pydantic, scikit-learn
+pip install "tealeaves[models]"          # adds torch, transformers and datasets, to measure a model end to end
+```
+
+Judge your own probe scores (no model, no download). The numbers below are made up:
+
+```python
+import numpy as np
+from tealeaves import ProbeScores, judge
+
+rng = np.random.default_rng(0)
+trained = [0.70, 0.71, 0.85, 0.90]     # probe accuracy per layer; layer 0 = the word embeddings
+null_mean = [0.70, 0.71, 0.72, 0.72]   # the same probe on null models, which keep the embeddings
+
+correct = np.array([rng.random(2000) < p for p in trained])                   # (4 layers, 2000 texts) right or wrong
+null = np.array([[rng.normal(m, 0.01) for m in null_mean] for _ in range(100)])  # (100 null models, 4 layers)
+
+for v in judge(ProbeScores.from_arrays(null, correct)):
+    print(v.layer, f"{v.accuracy:.3f}", v.verdict)
+# 0 0.697 reference
+# 1 0.719 DEAD SALMON
+# 2 0.851 ADDS
+# 3 0.893 ADDS
+```
+
+From a clone, with the studies' saved scores:
+
+```bash
 git clone https://github.com/vatsarishabh22/tealeaves.git && cd tealeaves
 uv sync                 # Python 3.11+; installs the library, torch, transformers, datasets and the dev tools
 uv run pytest           # 141 offline tests, no downloads
@@ -129,7 +157,7 @@ Every study page has the same sections; [the studies index](https://github.com/v
 | 0 Reproduce | BERT layer 0 within 0.02 of the paper's accuracy | Met |
 | 1 Tool core | Passes a known-real claim and flags a planted fake | Met |
 | 2 Audit | Verdicts for Jawahar et al.'s 9 claims about BERT, from one command | Done |
-| 3 Ship | A stranger installs it and gets the same verdicts | Later |
+| 3 Ship | A stranger installs it and gets the same verdicts | Alpha (0.1.0a1); the gate is not run yet |
 
 Scope for v1: linear probes on small models (BERT, RoBERTa, GPT-2, Pythia-160M). Not yet: sparse autoencoder features,
 circuits, attribution.
