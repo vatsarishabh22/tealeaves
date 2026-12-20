@@ -48,7 +48,7 @@ markers = ["models: downloads the models and data; run with `-m models`"]
 addopts = "-m 'not models'"
 
 [build-system]
-requires = ["uv_build>=0.11,<0.12"]
+requires = ["uv_build>=0.14,<0.15"]
 build-backend = "uv_build"
 
 [tool.ruff]
