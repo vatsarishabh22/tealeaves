@@ -1,12 +1,116 @@
-# Phase 2: auditing published probing claims
+# Phase 2: Do Jawahar et al.'s claims about BERT's layers beat 100 null models?
 
-Jawahar, Sagot and Seddah (ACL 2019, [What does BERT learn about the structure of language?](https://aclanthology.org/P19-1356.pdf))
-claim that BERT holds surface information in its low layers, syntax in the middle and semantics at the top. They probed
-each layer with the SentEval tasks of [Conneau et al. 2018](https://www.alphaxiv.org/abs/1805.01070) and compared it with
-**one** untrained BERT, by eye. This study tests the same claims against **100** untrained models, layer by layer, with a
-second test of what each layer adds over the word embeddings, on BERT, RoBERTa and GPT-2.
+## Status
 
-## Preregistration (frozen 2026-12-15, before any null model is measured)
+Done (measured 2026-12-17; fast-mode check 2026-12-20). 8 of Jawahar et al.'s 9 claims beat 100 null models at the layer they name. Sentence length does not,
+at any layer.
+
+## The question
+
+[Jawahar et al. (ACL 2019)](https://aclanthology.org/P19-1356.pdf) mapped what BERT knows, layer by layer. Surface
+facts sit low, syntax in the middle, meaning at the top.
+
+Their control was **one** untrained BERT, compared by eye.
+
+**Guess first:** of their 9 claims, how many survive 100 null models?
+
+They probed with the SentEval tasks of [Conneau et al. (2018)](https://www.alphaxiv.org/abs/1805.01070). We chose this
+paper because its claims are per layer and its data is public. Every rule was fixed before the first null model ran.
+
+## The answer
+
+Each row is one claim; each cell one layer. Look at the outlined cell: the layer the paper names for that claim.
+
+![BERT, 9 SentEval claims: verdict per layer](charts/bert_verdicts.svg)
+
+- **The answer to the guess:** 8 of the 9 outlined cells beat the null models. 7 are green (ADDS); ObjNum's is grey
+  (UNDETERMINED). 3 of the 7 are word-order tasks, where ADDS reads as "beats the null models" (below).
+- **Sentence length is red at every layer.** The null models, which keep BERT's word embeddings, do as well as BERT at
+  every layer: its layer 0 alone gets 0.907, above every trained layer.
+- TreeDepth's top layers (11-12) and its layer 1 are DEAD SALMON too.
+
+| Claim (their category) | Layer 0 | Best layer | At their best layer | ADDS | NO MEANINGFUL GAIN | UNDETERMINED | DEAD SALMON |
+|---|---|---|---|---|---|---|---|
+| SentLen (surface) | 0.907 | 0.890 (L1) | L3: 0.875, DEAD SALMON | – | – | – | 1-12 |
+| TreeDepth (syntactic) | 0.328 | 0.398 (L7) | L6: 0.395, ADDS | 3-10 | – | 2 | 1, 11, 12 |
+| TopConst (syntactic) | 0.523 | 0.720 (L6) | L7: 0.705, ADDS | 2-12 | – | 1 | – |
+| BShift (syntactic) | 0.499 | 0.894 (L8) | L9: 0.890, ADDS | 1-12 | – | – | – |
+| Tense (semantic) | 0.829 | 0.881 (L9) | L9: 0.881, ADDS | 2-12 | 1 | – | – |
+| SubjNum (semantic) | 0.778 | 0.859 (L7) | L6: 0.841, ADDS | 4-12 | – | 1-3 | – |
+| ObjNum (semantic) | 0.801 | 0.839 (L6) | L7: 0.832, UNDETERMINED | 6, 8 | 1, 2, 12 | 3-5, 7, 9-11 | – |
+| SOMO (semantic) | 0.511 | 0.641 (L9) | L12: 0.629, ADDS | 4-12 | – | 1-3 | – |
+| CoordInv (semantic) | 0.496 | 0.702 (L9) | L9: 0.702, ADDS | 2-12 | – | 1 | – |
+
+No layer is UNDERPOWERED. Verdicts are defined once, in [the studies index](../README.md#words-used-on-every-page).
+
+- **Label-shuffle sanity check:** shuffles reached the trained model only at layer 0, on BShift, SOMO and CoordInv,
+  where layer 0 sits at chance because averaged word embeddings cannot see word order. No credited layer is voided.
+- **Word-order tasks (BShift, SOMO, CoordInv):** layer 0 averages word embeddings and cannot see word order, so it
+  sits at chance and "adds over layer 0" means little beyond "beats the null models" (preregistered reading 4).
+- **Fast mode** (preregistered reading 7: Tense re-measured in `bucketed_fp16`): at most 2 of 6,000 sentences flip at
+  any layer (limit 12) and no verdict changes. Test A's p-values are identical; test B's move by at most 0.005.
+  It holds.
+- **Claims with a layer that passes the null test but adds under 2 points** (the Phase 0 finding): 2 of 9, Tense (L1)
+  and ObjNum (L1, L2, L12).
+
+## The takeaway
+
+**Under our setup, 8 of Jawahar et al.'s 9 claims beat 100 null models at the layer they name; their sentence-length
+claim is not confirmed at any layer, because null models with BERT's word embeddings do just as well.**
+
+The takeaway is not that Jawahar et al. were wrong. Our probe and sentence vector differ from theirs (Setup); a test of
+their exact pipeline is planned as a separate study.
+
+## What this does and does not show
+
+- **Shows:** for BERT, which of the 9 claims beat 100 null models and add over the word embeddings, layer by layer,
+  under the preregistered setup.
+- **Does not show:** other models. Jawahar et al. studied BERT only, and so does this audit. IMDb (claim 10) is the
+  Phase 0g run, re-judged on its own page, not repeated here.
+- **Does not show:** a test of Jawahar et al.'s own pipeline. They used the [CLS] vector and a tuned MLP probe on
+  100,000 sentences; we use the mean over tokens and a linear probe on 5,040. A short result here reads "not confirmed
+  under this setup", never "refuted".
+- **Does not show:** independent tests. All 9 claims share the same 100 null models, and there is no correction across
+  claims (preregistered: at 100 null models it could never pass).
+- Why the null models match BERT on sentence length is UNVERIFIED. A likely reading: averaging the word embeddings
+  already encodes how many words there are, and the random blocks keep that.
+
+## Setup
+
+| | |
+|---|---|
+| Data | SentEval probing files at a pinned commit, SHA-256 checked. Probes fit on 5,040 training sentences; graded on 6,000 test sentences (TreeDepth 4,830). Test sentences that also appear in the training draw are dropped: SentLen 12, TreeDepth 4, TopConst 35, BShift 4, CoordInv 1, others 0 |
+| Model | `bert-base-uncased` at a pinned commit |
+| Probe | Mean over the sentence's tokens at each of the 13 layers (up to 128 tokens), standardised, logistic regression with C = 0.01 |
+| [Null models](../README.md#words-used-on-every-page) | 100, seeds 0-99, the same 100 for all 9 claims; 100 label shuffles per claim as a sanity check |
+| Statistics | Test A and test B as in [the studies index](../README.md#words-used-on-every-page), each claim corrected across its own layers |
+
+## Reproduce
+
+```bash
+# Redraw the chart; it re-judges the committed stores with the library (seconds)
+uv run python studies/charts.py
+
+# Measure (or resume) every claim: 0.5 to 3 hours per claim for BERT on an Apple M5 Pro GPU; finished rows are kept
+uv run python studies/phase2/audit.py
+```
+
+`audit.py` reuses a store only on the same setup (device and library versions are in each store's header); elsewhere it
+measures again. It needs the SentEval files, which are not redistributed here: see `tealeaves.adapters.tasks`.
+
+## Files
+
+| Path | Holds |
+|---|---|
+| `stores/bert-base-uncased_<hash>.jsonl` | One store per (claim, null kind): a header naming everything that changes a row, then the trained model and null models 0-99 (or label shuffles 0-99), 13 layer accuracies each |
+| `stores/bert-base-uncased_<hash>.npy` | The trained model's per-sentence correctness at each layer, which test B resamples |
+| `audit.py` | Measures and judges the 9 claims on BERT, then the fast-mode check |
+| `charts/` | This page's chart, drawn by `studies/charts.py` |
+
+## Preregistration
+
+Frozen on 2026-12-15, before any null model was measured; unchanged below.
+
 
 Nothing below changes after the first null row exists. A deviation is written in the deviations list with its date.
 
@@ -126,3 +230,13 @@ Layer numbers match: their layers 1-12 are the outputs of the 12 encoder blocks 
 
 About 21 to 23 hours of model time for 9 tasks x 3 models x 100 nulls on an Apple M5 Pro, measured per null on `va`
 at `max_len` 64 and multiplied out; rests taken to cool the laptop come on top.
+
+## Deviations and errata
+
+- 2026-12-20: RoBERTa and GPT-2 are dropped from this audit. Jawahar et al.'s claims are about BERT only; running them
+  on two other models would test claims the paper never made. The audit is BERT's 9 SentEval claims, all measured
+  before the decision, plus IMDb's BERT row from Phase 0g: 10 pairs, not the 30 the preregistration counts. No BERT
+  rule, number or verdict changed. Whether the claims carry over to other models would be a separate study.
+- 2026-12-20: the fast-mode check (preregistered reading 7) was run after the decision above, as preregistered.
+- The pages call the null models "null models"; the frozen text above calls them "untrained models" or "untrained
+  BERTs". They are the same blocks null: blocks re-initialised, word embeddings kept.
