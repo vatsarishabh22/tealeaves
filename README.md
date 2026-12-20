@@ -16,15 +16,7 @@ undecided.
 
 ## The idea in one picture
 
-```mermaid
-flowchart LR
-    T["Trained model<br/>(e.g. BERT)"] --> P["Same probe, same texts<br/>accuracy per layer"]
-    N["100 null models<br/>same model, blocks re-initialised,<br/>embeddings kept"] --> P
-    P --> A{"Test A<br/>does the layer beat<br/>every null model?"}
-    P --> B{"Test B<br/>does it add over the<br/>embeddings (layer 0)?"}
-    A --> V["Verdict per layer"]
-    B --> V
-```
+![Trained model and 100 null models go through the same probe; test A and test B give a verdict per layer](https://raw.githubusercontent.com/vatsarishabh22/tealeaves/v0.1.0a1/diagrams/idea.svg)
 
 A layer must pass both. Test A alone is not enough: a null model keeps the word embeddings, and a probe can
 read a lot from words alone.
@@ -36,25 +28,25 @@ read a lot from words alone.
 On IMDb sentiment (5,998 held-out test reviews, 100 null models per model), deep layers sit far above every null
 model. Look at the early layers: they clear the grey band too, yet many are amber.
 
-![Probe accuracy per layer: trained model vs 100 null models, four models](studies/phase0/charts/accuracy_vs_null.svg)
+![Probe accuracy per layer: trained model vs 100 null models, four models](https://raw.githubusercontent.com/vatsarishabh22/tealeaves/v0.1.0a1/studies/phase0/charts/accuracy_vs_null.svg)
 
 **The null test alone credits 1 to 3 early layers per model whose gain over the word embeddings is confidently less
 than 2 points.** Test B is what catches them. The paper's own figure marks every BERT layer "not distinguishable"; we
-did not reproduce that, the setups differ and the cause is unresolved. [Full study](studies/phase0/README.md).
+did not reproduce that, the setups differ and the cause is unresolved. [Full study](https://github.com/vatsarishabh22/tealeaves/blob/v0.1.0a1/studies/phase0/README.md).
 
 ### Phase 2: Jawahar et al.'s 9 claims about BERT
 
 Each row is one published claim, each cell one layer; the outlined cell is the layer the paper names.
 
-![BERT, 9 SentEval claims: verdict per layer](studies/phase2/charts/bert_verdicts.svg)
+![BERT, 9 SentEval claims: verdict per layer](https://raw.githubusercontent.com/vatsarishabh22/tealeaves/v0.1.0a1/studies/phase2/charts/bert_verdicts.svg)
 
 **8 of the 9 claims beat 100 null models at the paper's layer; the sentence-length claim does not at any layer,** under
-our setup (mean pooling, a linear probe), which differs from theirs. [Full study](studies/phase2/README.md).
+our setup (mean pooling, a linear probe), which differs from theirs. [Full study](https://github.com/vatsarishabh22/tealeaves/blob/v0.1.0a1/studies/phase2/README.md).
 
 ## The verdicts
 
 Every layer gets one of five verdicts: ADDS, NO MEANINGFUL GAIN, UNDETERMINED, DEAD SALMON, UNDERPOWERED. They, the null
-models and both tests are defined once, in [the studies index](studies/README.md#words-used-on-every-page).
+models and both tests are defined once, in [the studies index](https://github.com/vatsarishabh22/tealeaves/blob/v0.1.0a1/studies/README.md#words-used-on-every-page).
 
 Every p-value is printed with its floor, `1/(B+1)` (0.0099 with 100 nulls), and the correction across layers is max-T.
 The rules were frozen in each study's preregistration before its data was read, and ship with the library as
@@ -65,7 +57,7 @@ The rules were frozen in each study's preregistration before its data was read, 
 Before trusting it on other people's claims, we pointed it at one claim we know is real and two fakes we planted.
 Green appears only where the claim is real.
 
-![Phase 1: trained BERT vs 100 null models on one real claim and two fakes](studies/phase1/charts/accuracy_vs_null.svg)
+![Phase 1: trained BERT vs 100 null models on one real claim and two fakes](https://raw.githubusercontent.com/vatsarishabh22/tealeaves/v0.1.0a1/studies/phase1/charts/accuracy_vs_null.svg)
 
 | Check | Result |
 |---|---|
@@ -75,9 +67,37 @@ Green appears only where the claim is real.
 | Too few nulls (10) | UNDERPOWERED, never DEAD SALMON |
 | Fast GPU mode | At most 2 of 5,997 texts flip per layer; no verdict changes |
 
-Charts and per-layer tables: [studies/phase1](studies/phase1/README.md).
+Charts and per-layer tables: [studies/phase1](https://github.com/vatsarishabh22/tealeaves/blob/v0.1.0a1/studies/phase1/README.md).
 
 ## Quickstart
+
+```bash
+pip install tealeaves                    # the verdict core: numpy, pydantic, scikit-learn
+pip install "tealeaves[models]"          # adds torch, transformers and datasets, to measure a model end to end
+```
+
+Judge your own probe scores (no model, no download). The numbers below are made up:
+
+```python
+import numpy as np
+from tealeaves import ProbeScores, judge
+
+rng = np.random.default_rng(0)
+trained = [0.70, 0.71, 0.85, 0.90]     # probe accuracy per layer; layer 0 = the word embeddings
+null_mean = [0.70, 0.71, 0.72, 0.72]   # the same probe on null models, which keep the embeddings
+
+correct = np.array([rng.random(2000) < p for p in trained])                   # (4 layers, 2000 texts) right or wrong
+null = np.array([[rng.normal(m, 0.01) for m in null_mean] for _ in range(100)])  # (100 null models, 4 layers)
+
+for v in judge(ProbeScores.from_arrays(null, correct)):
+    print(v.layer, f"{v.accuracy:.3f}", v.verdict)
+# 0 0.697 reference
+# 1 0.719 DEAD SALMON
+# 2 0.851 ADDS
+# 3 0.893 ADDS
+```
+
+From a clone, with the studies' saved scores:
 
 ```bash
 git clone https://github.com/vatsarishabh22/tealeaves.git && cd tealeaves
@@ -107,19 +127,15 @@ committed stores in about 25 s; anywhere else it measures from scratch (about 15
 
 ## Read the studies in this order
 
-```mermaid
-flowchart LR
-    P0["studies/phase0<br/>reproduce the paper,<br/>find what test A misses"] --> P1["studies/phase1<br/>the library passes a real claim<br/>and catches two fakes"]
-    P1 --> P2["studies/phase2<br/>Jawahar et al.'s 9 claims<br/>about BERT's layers"]
-```
+![Read the studies in order: phase0, then phase1, then phase2](https://raw.githubusercontent.com/vatsarishabh22/tealeaves/v0.1.0a1/diagrams/read_order.svg)
 
 | Study | Start with | Then |
 |---|---|---|
-| [Phase 0](studies/phase0/README.md) | The top of the page: the chart and the verdict table | "Lab record": every stage as it happened, preregistrations included |
-| [Phase 1](studies/phase1/README.md) | The top of the page: the chart and the pass/fail table | One section per check, then "How one check works" |
-| [Phase 2](studies/phase2/README.md) | The top of the page: the verdict grid | "Preregistration", then "Deviations and errata" |
+| [Phase 0](https://github.com/vatsarishabh22/tealeaves/blob/v0.1.0a1/studies/phase0/README.md) | The top of the page: the chart and the verdict table | "Lab record": every stage as it happened, preregistrations included |
+| [Phase 1](https://github.com/vatsarishabh22/tealeaves/blob/v0.1.0a1/studies/phase1/README.md) | The top of the page: the chart and the pass/fail table | One section per check, then "How one check works" |
+| [Phase 2](https://github.com/vatsarishabh22/tealeaves/blob/v0.1.0a1/studies/phase2/README.md) | The top of the page: the verdict grid | "Preregistration", then "Deviations and errata" |
 
-Every study page has the same sections; [the studies index](studies/README.md) says what goes in each.
+Every study page has the same sections; [the studies index](https://github.com/vatsarishabh22/tealeaves/blob/v0.1.0a1/studies/README.md) says what goes in each.
 
 ## Repo map
 
@@ -141,7 +157,7 @@ Every study page has the same sections; [the studies index](studies/README.md) s
 | 0 Reproduce | BERT layer 0 within 0.02 of the paper's accuracy | Met |
 | 1 Tool core | Passes a known-real claim and flags a planted fake | Met |
 | 2 Audit | Verdicts for Jawahar et al.'s 9 claims about BERT, from one command | Done |
-| 3 Ship | A stranger installs it and gets the same verdicts | Later |
+| 3 Ship | A stranger installs it and gets the same verdicts | Alpha (0.1.0a1); the gate is not run yet |
 
 Scope for v1: linear probes on small models (BERT, RoBERTa, GPT-2, Pythia-160M). Not yet: sparse autoencoder features,
 circuits, attribution.

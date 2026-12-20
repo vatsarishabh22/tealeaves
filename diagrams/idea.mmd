@@ -1,0 +1,7 @@
+flowchart LR
+    T["Trained model<br/>(e.g. BERT)"] --> P["Same probe, same texts<br/>accuracy per layer"]
+    N["100 null models<br/>same model, blocks re-initialised,<br/>embeddings kept"] --> P
+    P --> A{"Test A<br/>does the layer beat<br/>every null model?"}
+    P --> B{"Test B<br/>does it add over the<br/>embeddings (layer 0)?"}
+    A --> V["Verdict per layer"]
+    B --> V
