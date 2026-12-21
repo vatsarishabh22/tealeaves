@@ -13,7 +13,7 @@ from collections.abc import Mapping
 from enum import StrEnum
 from functools import cache
 from importlib.resources import files
-from pathlib import Path
+from pathlib import Path, PureWindowsPath
 from types import MappingProxyType
 from typing import ClassVar
 
@@ -57,9 +57,9 @@ class Task(Plugin, ABC):
     def classes(self) -> int:
         """How many labels: the label-shuffle check's chance is 1/classes, never an assumed 0.5."""
 
+    @abstractmethod
     def identity(self) -> dict[str, JsonValue]:
-        """What a stored row depends on beyond the claim and the model pins: IMDb's commit is a pin already."""
-        return {}
+        """What a stored row depends on beyond the claim and the model's commit: the data it was drawn from."""
 
     @staticmethod
     def reviews(split: Split, seed: int) -> list[tuple[str, int]]:
@@ -67,7 +67,7 @@ class Task(Plugin, ABC):
         pin = Revisions.dataset("stanfordnlp/imdb")
         ds = load_dataset("stanfordnlp/imdb", split=split, revision=pin)
         served = {f["filename"] for f in ds.cache_files}
-        if not served or any(f"/{pin}/" not in f for f in served):  # offline, datasets serves the newest cached copy
+        if not served or any(pin not in PureWindowsPath(f).parts for f in served):  # offline: the newest cached copy
             raise ValueError(f"stanfordnlp/imdb served from {sorted(served)}, not the pinned commit {pin}")
         ds = ds.shuffle(seed=seed)
         return list(zip(ds["text"], ds["label"], strict=True))
@@ -91,7 +91,16 @@ class Task(Plugin, ABC):
         return Split.TRAIN
 
 
-class ImdbSentiment(Task, key=TaskKind.IMDB_SENTIMENT):
+class ImdbReviews:
+    """An IMDb task's rows depend on the commit its reviews come from and on how many test reviews were spent."""
+
+    spent: ClassVar[int] = 0
+
+    def identity(self) -> dict[str, JsonValue]:
+        return {"data": {"imdb": Revisions.dataset("stanfordnlp/imdb"), "spent": self.spent}}
+
+
+class ImdbSentiment(ImdbReviews, Task, key=TaskKind.IMDB_SENTIMENT):
     """Per class, positions [offset, offset + n/2) of one shuffle; IMDb repeats some texts, so still de-duplicate.
     Phase 0 read the first `spent` test reviews per class at seed 0: the test split is served at seed 0 only, counted
     from the first review whose text was never read (84 later copies dropped)."""
@@ -113,7 +122,7 @@ class ImdbSentiment(Task, key=TaskKind.IMDB_SENTIMENT):
         return self.window(classes, n, offset, split)
 
 
-class ImdbContainsBad(Task, key=TaskKind.IMDB_CONTAINS_BAD):
+class ImdbContainsBad(ImdbReviews, Task, key=TaskKind.IMDB_CONTAINS_BAD):
     """Planted fake: label 1 iff the review has the whole word "bad", any case. The input words carry the answer, so the
     expectation under test is that no layer adds beyond its embeddings (UNVERIFIED: context could still help decode it)."""
 
@@ -127,7 +136,7 @@ class ImdbContainsBad(Task, key=TaskKind.IMDB_CONTAINS_BAD):
         return self.window([[t for t, h in zip(rows, has, strict=True) if h is c] for c in (True, False)], n, offset, split)
 
 
-class ImdbRandomLabels(Task, key=TaskKind.IMDB_RANDOM_LABELS):
+class ImdbRandomLabels(ImdbReviews, Task, key=TaskKind.IMDB_RANDOM_LABELS):
     """Planted fake: sentiment's texts, their balanced labels permuted by (seed, n, offset), so no model can know them."""
 
     def classes(self) -> int:

@@ -1,6 +1,6 @@
 [project]
 name = "tealeaves"
-version = "0.1.0a1"
+version = "0.1.0a2"
 description = "Null-model tests for interpretability claims: is it real, or are we reading tea leaves?"
 readme = "README.md"
 license = "Apache-2.0"
@@ -19,7 +19,7 @@ classifiers = [
 ]
 dependencies = [
     "numpy>=2.0",
-    "pydantic>=2.0",
+    "pydantic>=2.5",  # JsonValue
     "scikit-learn>=1.9.1",
 ]
 

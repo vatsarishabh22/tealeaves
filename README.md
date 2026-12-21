@@ -3,13 +3,13 @@
 <p align="center"><b>Does your interpretability finding beat a dead salmon?</b></p>
 
 <p align="center">
-  <a href="https://pypi.org/project/tealeaves/"><img src="https://img.shields.io/pypi/v/tealeaves?label=PyPI" alt="PyPI version"></a>
-  <a href="https://pypi.org/project/tealeaves/"><img src="https://img.shields.io/pypi/pyversions/tealeaves" alt="Python versions"></a>
-  <a href="https://pypi.org/project/tealeaves/"><img src="https://img.shields.io/pypi/status/tealeaves" alt="Development status"></a>
+  <a href="https://pypi.org/project/tealeaves/"><img src="https://img.shields.io/pypi/v/tealeaves?label=pypi&logo=pypi&logoColor=white&color=3775A9" alt="PyPI version"></a>
+  <a href="https://pypi.org/project/tealeaves/"><img src="https://img.shields.io/badge/python-3.11%20%E2%80%93%203.14-3775A9?logo=python&logoColor=white" alt="Python 3.11 to 3.14"></a>
+  <a href="https://pypi.org/project/tealeaves/"><img src="https://img.shields.io/pypi/status/tealeaves?color=E37933" alt="Development status: alpha"></a>
   <br>
-  <a href="https://github.com/vatsarishabh22/tealeaves/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/vatsarishabh22/tealeaves/ci.yml?branch=main&label=build" alt="Build"></a>
-  <a href="https://github.com/vatsarishabh22/tealeaves/blob/main/LICENSE"><img src="https://img.shields.io/badge/license-Apache_2.0-blue" alt="License: Apache 2.0"></a>
-  <a href="https://pepy.tech/projects/tealeaves"><img src="https://static.pepy.tech/badge/tealeaves" alt="PyPI downloads"></a>
+  <a href="https://github.com/vatsarishabh22/tealeaves/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/vatsarishabh22/tealeaves/ci.yml?branch=main&label=build&logo=githubactions&logoColor=white" alt="Build status"></a>
+  <a href="https://github.com/vatsarishabh22/tealeaves/blob/main/LICENSE"><img src="https://img.shields.io/badge/license-Apache%202.0-3775A9?logo=apache&logoColor=white" alt="License: Apache 2.0"></a>
+  <a href="https://pepy.tech/projects/tealeaves"><img src="https://img.shields.io/pepy/dt/tealeaves?label=downloads&logo=pypi&logoColor=white&color=3775A9" alt="Total downloads from PyPI"></a>
 </p>
 
 In 2009, a dead salmon "responded" to photos in an fMRI scanner. The statistics skipped a correction.
@@ -26,7 +26,7 @@ undecided.
 
 ## The idea in one picture
 
-![Trained model and 100 null models go through the same probe; test A and test B give a verdict per layer](https://raw.githubusercontent.com/vatsarishabh22/tealeaves/v0.1.0a1/diagrams/idea.svg)
+![Trained model and 100 null models go through the same probe; test A and test B give a verdict per layer](https://raw.githubusercontent.com/vatsarishabh22/tealeaves/v0.1.0a2/diagrams/idea.svg)
 
 A layer must pass both. Test A alone is not enough: a null model keeps the word embeddings, and a probe can
 read a lot from words alone.
@@ -38,25 +38,25 @@ read a lot from words alone.
 On IMDb sentiment (5,998 held-out test reviews, 100 null models per model), deep layers sit far above every null
 model. Look at the early layers: they clear the grey band too, yet many are amber.
 
-![Probe accuracy per layer: trained model vs 100 null models, four models](https://raw.githubusercontent.com/vatsarishabh22/tealeaves/v0.1.0a1/studies/phase0/charts/accuracy_vs_null.svg)
+![Probe accuracy per layer: trained model vs 100 null models, four models](https://raw.githubusercontent.com/vatsarishabh22/tealeaves/v0.1.0a2/studies/phase0/charts/accuracy_vs_null.svg)
 
 **The null test alone credits 1 to 3 early layers per model whose gain over the word embeddings is confidently less
 than 2 points.** Test B is what catches them. The paper's own figure marks every BERT layer "not distinguishable"; we
-did not reproduce that, the setups differ and the cause is unresolved. [Full study](https://github.com/vatsarishabh22/tealeaves/blob/v0.1.0a1/studies/phase0/README.md).
+did not reproduce that, the setups differ and the cause is unresolved. [Full study](https://github.com/vatsarishabh22/tealeaves/blob/v0.1.0a2/studies/phase0/README.md).
 
 ### Phase 2: Jawahar et al.'s 9 claims about BERT
 
 Each row is one published claim, each cell one layer; the outlined cell is the layer the paper names.
 
-![BERT, 9 SentEval claims: verdict per layer](https://raw.githubusercontent.com/vatsarishabh22/tealeaves/v0.1.0a1/studies/phase2/charts/bert_verdicts.svg)
+![BERT, 9 SentEval claims: verdict per layer](https://raw.githubusercontent.com/vatsarishabh22/tealeaves/v0.1.0a2/studies/phase2/charts/bert_verdicts.svg)
 
 **8 of the 9 claims beat 100 null models at the paper's layer; the sentence-length claim does not at any layer,** under
-our setup (mean pooling, a linear probe), which differs from theirs. [Full study](https://github.com/vatsarishabh22/tealeaves/blob/v0.1.0a1/studies/phase2/README.md).
+our setup (mean pooling, a linear probe), which differs from theirs. [Full study](https://github.com/vatsarishabh22/tealeaves/blob/v0.1.0a2/studies/phase2/README.md).
 
 ## The verdicts
 
 Every layer gets one of five verdicts: ADDS, NO MEANINGFUL GAIN, UNDETERMINED, DEAD SALMON, UNDERPOWERED. They, the null
-models and both tests are defined once, in [the studies index](https://github.com/vatsarishabh22/tealeaves/blob/v0.1.0a1/studies/README.md#words-used-on-every-page).
+models and both tests are defined once, in [the studies index](https://github.com/vatsarishabh22/tealeaves/blob/v0.1.0a2/studies/README.md#words-used-on-every-page).
 
 Every p-value is printed with its floor, `1/(B+1)` (0.0099 with 100 nulls), and the correction across layers is max-T.
 The rules were frozen in each study's preregistration before its data was read, and ship with the library as
@@ -67,7 +67,7 @@ The rules were frozen in each study's preregistration before its data was read, 
 Before trusting it on other people's claims, we pointed it at one claim we know is real and two fakes we planted.
 Green appears only where the claim is real.
 
-![Phase 1: trained BERT vs 100 null models on one real claim and two fakes](https://raw.githubusercontent.com/vatsarishabh22/tealeaves/v0.1.0a1/studies/phase1/charts/accuracy_vs_null.svg)
+![Phase 1: trained BERT vs 100 null models on one real claim and two fakes](https://raw.githubusercontent.com/vatsarishabh22/tealeaves/v0.1.0a2/studies/phase1/charts/accuracy_vs_null.svg)
 
 | Check | Result |
 |---|---|
@@ -77,7 +77,7 @@ Green appears only where the claim is real.
 | Too few nulls (10) | UNDERPOWERED, never DEAD SALMON |
 | Fast GPU mode | At most 2 of 5,997 texts flip per layer; no verdict changes |
 
-Charts and per-layer tables: [studies/phase1](https://github.com/vatsarishabh22/tealeaves/blob/v0.1.0a1/studies/phase1/README.md).
+Charts and per-layer tables: [studies/phase1](https://github.com/vatsarishabh22/tealeaves/blob/v0.1.0a2/studies/phase1/README.md).
 
 ## Quickstart
 
@@ -112,7 +112,7 @@ From a clone, with the studies' saved scores:
 ```bash
 git clone https://github.com/vatsarishabh22/tealeaves.git && cd tealeaves
 uv sync                 # Python 3.11+; installs the library, torch, transformers, datasets and the dev tools
-uv run pytest           # 141 offline tests, no downloads
+uv run pytest           # 144 offline tests, no downloads
 ```
 
 Judge saved scores (no model, under a second): the Phase 0g BERT run above, from the files in this repo.
@@ -137,15 +137,15 @@ committed stores in about 25 s; anywhere else it measures from scratch (about 15
 
 ## Read the studies in this order
 
-![Read the studies in order: phase0, then phase1, then phase2](https://raw.githubusercontent.com/vatsarishabh22/tealeaves/v0.1.0a1/diagrams/read_order.svg)
+![Read the studies in order: phase0, then phase1, then phase2](https://raw.githubusercontent.com/vatsarishabh22/tealeaves/v0.1.0a2/diagrams/read_order.svg)
 
 | Study | Start with | Then |
 |---|---|---|
-| [Phase 0](https://github.com/vatsarishabh22/tealeaves/blob/v0.1.0a1/studies/phase0/README.md) | The top of the page: the chart and the verdict table | "Lab record": every stage as it happened, preregistrations included |
-| [Phase 1](https://github.com/vatsarishabh22/tealeaves/blob/v0.1.0a1/studies/phase1/README.md) | The top of the page: the chart and the pass/fail table | One section per check, then "How one check works" |
-| [Phase 2](https://github.com/vatsarishabh22/tealeaves/blob/v0.1.0a1/studies/phase2/README.md) | The top of the page: the verdict grid | "Preregistration", then "Deviations and errata" |
+| [Phase 0](https://github.com/vatsarishabh22/tealeaves/blob/v0.1.0a2/studies/phase0/README.md) | The top of the page: the chart and the verdict table | "Lab record": every stage as it happened, preregistrations included |
+| [Phase 1](https://github.com/vatsarishabh22/tealeaves/blob/v0.1.0a2/studies/phase1/README.md) | The top of the page: the chart and the pass/fail table | One section per check, then "How one check works" |
+| [Phase 2](https://github.com/vatsarishabh22/tealeaves/blob/v0.1.0a2/studies/phase2/README.md) | The top of the page: the verdict grid | "Preregistration", then "Deviations and errata" |
 
-Every study page has the same sections; [the studies index](https://github.com/vatsarishabh22/tealeaves/blob/v0.1.0a1/studies/README.md) says what goes in each.
+Every study page has the same sections; [the studies index](https://github.com/vatsarishabh22/tealeaves/blob/v0.1.0a2/studies/README.md) says what goes in each.
 
 ## Repo map
 
@@ -167,7 +167,7 @@ Every study page has the same sections; [the studies index](https://github.com/v
 | 0 Reproduce | BERT layer 0 within 0.02 of the paper's accuracy | Met |
 | 1 Tool core | Passes a known-real claim and flags a planted fake | Met |
 | 2 Audit | Verdicts for Jawahar et al.'s 9 claims about BERT, from one command | Done |
-| 3 Ship | A stranger installs it and gets the same verdicts | Alpha (0.1.0a1); the gate is not run yet |
+| 3 Ship | A stranger installs it and gets the same verdicts | Alpha (0.1.0a2); the gate is not run yet |
 
 Scope for v1: linear probes on small models (BERT, RoBERTa, GPT-2, Pythia-160M). Not yet: sparse autoencoder features,
 circuits, attribution.
