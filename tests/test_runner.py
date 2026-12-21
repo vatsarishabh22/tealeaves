@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+from importlib.metadata import version
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -18,6 +19,7 @@ from tealeaves import Preregistration
 from tealeaves.adapters.models import ModelAdapter
 from tealeaves.adapters.nulls import BlocksReinit, NullKind
 from tealeaves.adapters.probes import LinearProbe, LinearSettings
+from tealeaves.adapters.revisions import Revisions
 from tealeaves.adapters.tasks import ImdbSentiment, Split, TaskKind
 from tealeaves.runner.check import Claim, Shared, TextSelection, check, sanity
 from tealeaves.runner.store import RowStore
@@ -104,11 +106,27 @@ def test_check_refuses_overlapping_texts_and_nulls_test_a_does_not_judge(measure
     assert measured == []
 
 
+def test_a_pin_the_claim_never_reads_keeps_the_store_and_its_own_pin_or_solver_moves_it(
+        measured: list[str], rules: Preregistration, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    base = check(_claim(), _rules(rules), tmp_path).store
+    table = Revisions.pinned()
+    for models, moved in (({**table.models, "some/new-model": "a" * 40}, False), ({**table.models, "gpt2": "b" * 40}, True)):
+        monkeypatch.setattr(Revisions, "pinned", staticmethod(lambda m=models: table.model_copy(update={"models": m})))
+        assert (check(_claim(), _rules(rules), tmp_path).store != base) is moved, models
+    datasets = {**table.datasets, "some/new-dataset": "c" * 40}
+    monkeypatch.setattr(Revisions, "pinned", staticmethod(lambda: table.model_copy(update={"datasets": datasets})))
+    assert check(_claim(), _rules(rules), tmp_path).store == base  # a dataset the claim never reads
+    monkeypatch.setattr(Revisions, "pinned", staticmethod(lambda: table))
+    monkeypatch.setattr("tealeaves.runner.check.version", lambda m: "0.0" if m == "scipy" else version(m))
+    assert check(_claim(), _rules(rules), tmp_path).store != base  # an upgraded solver never resumes an old store
+
+
 def test_identity_names_the_device_and_library_versions_and_correctness_lands_before_its_row(
         measured: list[str], rules: Preregistration, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     store = tmp_path / check(_claim(), _rules(rules), tmp_path).store
     measured_on = json.loads(store.read_text().splitlines()[0])["identity"]["measured_on"]
-    assert measured_on["device"] == "cpu" and set(measured_on) == {"device", "torch", "transformers", "scikit-learn", "numpy"}
+    assert measured_on["device"] == "cpu" and set(measured_on) == {"device", "torch", "transformers", "tokenizers",
+                                                                 "scikit-learn", "scipy", "numpy"}
     monkeypatch.setattr(RowStore, "keep", lambda self, correct: pytest.fail("the crash came while saving correctness"))
     with pytest.raises(pytest.fail.Exception):
         check(_claim(probe=LinearSettings(C=2.0, scaler=True)), _rules(rules), tmp_path)

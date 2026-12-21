@@ -9,7 +9,7 @@ from pathlib import Path
 
 import numpy as np
 import torch
-from pydantic import Field
+from pydantic import Field, JsonValue
 
 from tealeaves.adapters.models import ModelAdapter
 from tealeaves.adapters.nulls import NullKind, NullModel
@@ -85,6 +85,14 @@ def sanity(claim: Claim, preregistration: Preregistration, root: Path) -> Sanity
     return SanityResult(claim=claim, preregistration=preregistration, store=store.path.name, dropped=dropped, sanity=found)
 
 
+def identity(claim: Claim) -> dict[str, JsonValue]:
+    """Everything a stored row depends on, and nothing else: another pin elsewhere must not rename the store."""
+    libraries = ("torch", "transformers", "tokenizers", "scikit-learn", "scipy", "numpy")  # scipy: the probe's solver
+    return {"claim": claim.model_dump(mode="json"), "pins": {"model": Revisions.model(claim.adapter.name)},
+            "measured_on": {"device": claim.adapter.device(), **{m: version(m) for m in libraries}},
+            **Task.of(claim.task).identity()}
+
+
 def _measure(claim: Claim, n: int, root: Path) -> tuple[RowStore, int]:
     """Rows `trained`, 0..n-1 of the claim's store, measuring only those missing. A null that keeps the trained model
     reuses its features, taken once and only if a row is missing."""
@@ -98,10 +106,7 @@ def _measure(claim: Claim, n: int, root: Path) -> tuple[RowStore, int]:
     ex, ey = [t for t, k in zip(ex, kept, strict=True) if k], ey[np.array(kept)]
     if not ex:
         raise ValueError(f"every one of the {len(kept)} eval texts is also a design text: nothing left to grade")
-    identity = {"claim": claim.model_dump(mode="json"), "pins": Revisions.pinned().model_dump(mode="json"),
-                "measured_on": {"device": a.device(), **{m: version(m) for m in ("torch", "transformers", "scikit-learn",
-                                                                               "numpy")}}, **task.identity()}
-    store = RowStore(root, a.name.split("/")[-1], identity)
+    store = RowStore(root, a.name.split("/")[-1], identity(claim))
     design, graded = a.tokenize(dx), a.tokenize(ex)
     trained = a.trained()
 

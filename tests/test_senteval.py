@@ -14,6 +14,7 @@ import pytest
 
 pytest.importorskip("datasets")  # tasks.py loads IMDb through it; the core CI job has neither
 
+from tealeaves.adapters.revisions import Revisions
 from tealeaves.adapters.tasks import SentEvalData, SentEvalFile, Split, Task, TaskKind
 
 
@@ -148,9 +149,14 @@ def test_the_packaged_declaration_names_every_senteval_task_with_its_classes() -
     assert data.files["sentence_length"].rows == {"tr": 99996, "va": 9996, "te": 9996}
 
 
-def test_a_stored_row_names_the_data_it_came_from_and_imdb_rows_keep_their_names() -> None:
-    """IMDb's identity adds nothing, so the Phase 1 stores keep their file names; a SentEval row names its file."""
-    assert all(Task.of(k).identity() == {} for k in TaskKind if k.value.startswith("imdb_"))
+def test_a_stored_row_names_the_data_it_came_from() -> None:
+    """An IMDb row names the dataset commit and the test reviews spent (only sentiment reads the test split); a SentEval
+    row names its file."""
+    pin = Revisions.dataset("stanfordnlp/imdb")
+    assert {k: Task.of(k).identity() for k in TaskKind if k.value.startswith("imdb_")} == {
+        TaskKind.IMDB_SENTIMENT: {"data": {"imdb": pin, "spent": 8000}},
+        TaskKind.IMDB_CONTAINS_BAD: {"data": {"imdb": pin, "spent": 0}},
+        TaskKind.IMDB_RANDOM_LABELS: {"data": {"imdb": pin, "spent": 0}}}
     found = Task.of(TaskKind.TOP_CONSTITUENTS).identity()["data"]
     assert isinstance(found, dict) and found["classes"] == 20 and found["senteval"] == SentEvalData.pinned().commit
     assert found["sha256"] == SentEvalData.pinned().files["top_constituents"].sha256

@@ -122,6 +122,30 @@ def test_data_served_from_another_commit_is_refused(monkeypatch: pytest.MonkeyPa
         Task.of(TaskKind.IMDB_SENTIMENT).texts(64, 0, Split.TEST, 0)
 
 
+@pytest.mark.parametrize("root", ["/hf/stanfordnlp___imdb/plain_text/0.0.0/", "C:\\hf\\stanfordnlp___imdb\\plain_text\\0.0.0\\"])
+def test_the_pinned_commit_is_found_on_either_path_style_and_a_longer_folder_name_is_not_it(
+        root: str, monkeypatch: pytest.MonkeyPatch) -> None:
+    pin = Revisions.dataset("stanfordnlp/imdb")
+
+    class Served:  # a Windows cache path has backslashes: a "/<pin>/" substring test refused the right commit there
+        def __init__(self, folder: str) -> None:
+            self.cache_files = ({"filename": f"{root}{folder}{root[-1]}imdb-train.arrow"},)
+
+        def shuffle(self, seed: int) -> Served:
+            return self
+
+        def __getitem__(self, column: str) -> list[object]:
+            return {"text": ["a review"], "label": [1]}[column]
+
+    for folder, ok in ((pin, True), (pin + "0", False)):
+        monkeypatch.setattr("tealeaves.adapters.tasks.load_dataset", lambda *a, f=folder, **k: Served(f))
+        if ok:
+            assert Task.reviews(Split.TRAIN, 0) == [("a review", 1)]
+        else:
+            with pytest.raises(ValueError, match="not the pinned commit"):
+                Task.reviews(Split.TRAIN, 0)
+
+
 @pytest.mark.skipif(not torch.backends.mps.is_available(), reason="needs Apple's GPU")
 def test_seeding_a_null_leaves_the_gpu_random_state_alone(linear_init: None) -> None:
     torch.mps.manual_seed(123)
