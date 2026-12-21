@@ -81,6 +81,9 @@ Charts and per-layer tables: [studies/phase1](https://github.com/vatsarishabh22/
 
 ## Quickstart
 
+[![Open in Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/vatsarishabh22/tealeaves/blob/main/notebooks/quickstart.ipynb)
+No install: re-judge the Phase 0 and Phase 2 results in your browser, in a few seconds.
+
 ```bash
 pip install tealeaves                    # the verdict core: numpy, pydantic, scikit-learn
 pip install "tealeaves[models]"          # adds torch, transformers and datasets, to measure a model end to end
