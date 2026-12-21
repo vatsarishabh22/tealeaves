@@ -1,6 +1,16 @@
-# tealeaves
+<h1 align="center">tealeaves</h1>
 
-**Does your interpretability finding beat a dead salmon?**
+<p align="center"><b>Does your interpretability finding beat a dead salmon?</b></p>
+
+<p align="center">
+  <a href="https://pypi.org/project/tealeaves/"><img src="https://img.shields.io/pypi/v/tealeaves?label=PyPI" alt="PyPI version"></a>
+  <a href="https://pypi.org/project/tealeaves/"><img src="https://img.shields.io/pypi/pyversions/tealeaves" alt="Python versions"></a>
+  <a href="https://pypi.org/project/tealeaves/"><img src="https://img.shields.io/pypi/status/tealeaves" alt="Development status"></a>
+  <br>
+  <a href="https://github.com/vatsarishabh22/tealeaves/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/vatsarishabh22/tealeaves/ci.yml?branch=main&label=build" alt="Build"></a>
+  <a href="https://github.com/vatsarishabh22/tealeaves/blob/main/LICENSE"><img src="https://img.shields.io/badge/license-Apache_2.0-blue" alt="License: Apache 2.0"></a>
+  <a href="https://pepy.tech/projects/tealeaves"><img src="https://static.pepy.tech/badge/tealeaves" alt="PyPI downloads"></a>
+</p>
 
 In 2009, a dead salmon "responded" to photos in an fMRI scanner. The statistics skipped a correction.
 
